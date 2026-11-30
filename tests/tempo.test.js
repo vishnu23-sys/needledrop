@@ -40,4 +40,13 @@ describe('beatPulse', () => {
     for (const x of v) expect(x).toBeGreaterThanOrEqual(0);
     for (const x of v) expect(x).toBeLessThanOrEqual(0.35);
   });
+
+  it('never goes above 200 BPM: tapping on every half beat halves back into range', () => {
+    const fast = [0, 1, 2, 3, 4, 5].map((i) => i * 187.5); // 320 BPM
+    expect(tapsToTempo(fast).bpm).toBeCloseTo(160);
+    const veryFast = [0, 1, 2, 3, 4, 5].map((i) => i * 100); // 600 BPM
+    expect(tapsToTempo(veryFast).bpm).toBeLessThanOrEqual(200);
+    const normal = [0, 1, 2, 3].map((i) => i * 500); // 120 BPM stays as is
+    expect(tapsToTempo(normal).bpm).toBeCloseTo(120);
+  });
 });

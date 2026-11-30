@@ -2,6 +2,7 @@
 // Taps are song positions in ms, so the beat grid stays put when you seek or skip back.
 
 const GAP = 2000; // a pause this long starts a new run of taps
+const MAX_BPM = 200; // faster taps are on half beats: fold them back down
 
 export function tapsToTempo(taps) {
   let start = taps.length - 1;
@@ -9,7 +10,8 @@ export function tapsToTempo(taps) {
   const run = taps.slice(start);
   if (run.length < 4) return null;
   const gaps = run.slice(1).map((t, i) => t - run[i]).sort((a, b) => a - b);
-  const period = gaps[Math.floor(gaps.length / 2)];
+  let period = gaps[Math.floor(gaps.length / 2)];
+  while (60000 / period > MAX_BPM) period *= 2;
   // Circular mean of where each tap lands inside a beat.
   let x = 0, y = 0;
   for (const t of run) { const a = ((t % period) / period) * Math.PI * 2; x += Math.cos(a); y += Math.sin(a); }
