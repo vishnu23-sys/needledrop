@@ -69,12 +69,40 @@ function Rig({ flick }) {
   useFrame((st, dt) => {
     flick.step(dt);
     const { camera, pointer } = st;
-    // Look down into the crate from above the front, a bit to the right so the info card has room.
-    const cx = 0.8 + pointer.x * 0.35;
+    // Look down into the crate from above the front, framed between the song rail and the info card.
+    const cx = 0.0 + pointer.x * 0.25;
     camera.position.x += (cx - camera.position.x) * (1 - Math.exp(-dt * 3));
-    camera.lookAt(0.8, 1.0, -0.7);
+    camera.lookAt(0.0, 1.0, -0.7);
   });
   return null;
+}
+
+/** Every record in the crate as a list. Hovering a row flips the crate to it; clicking plays from it. */
+function SongRail({ records, current, onHover, onPlay }) {
+  const list = useRef();
+  const over = useRef(false);
+  // Keep the current record in view while flicking, but don't fight the mouse when it's on the list.
+  useEffect(() => {
+    if (over.current) return;
+    list.current?.querySelector(`[data-i="${current}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [current]);
+  const stop = (e) => e.stopPropagation(); // the list scrolls itself (the crate's own handlers skip it too)
+  return (
+    <nav className="dig-rail" aria-label="Records in this crate"
+      onPointerEnter={() => { over.current = true; }} onPointerLeave={() => { over.current = false; }}
+      onWheel={stop}>
+      <ol ref={list}>
+        {records.map((t, i) => (
+          <li key={`${t.id}-${i}`}>
+            <button data-i={i} className={i === current ? 'on' : ''} onPointerEnter={() => onHover(i)} onFocus={() => onHover(i)} onClick={() => onPlay(i)}>
+              <span className="dr-n">{i + 1}</span>
+              <span className="dr-t"><b>{t.name}</b><i>{artistsOf(t)}</i></span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
 }
 
 const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
@@ -105,9 +133,9 @@ export default function CrateDig() {
   useEffect(() => {
     const node = el.current;
     if (!node || !records) return;
-    const onWheel = (e) => { e.preventDefault(); flick.push(e.deltaY * 0.018); };
+    const onWheel = (e) => { if (e.target.closest('.dig-rail')) return; e.preventDefault(); flick.push(e.deltaY * 0.018); };
     let lastY = null, lastT = 0;
-    const down = (e) => { lastY = e.clientY; lastT = performance.now(); flick.grab(); };
+    const down = (e) => { if (e.target.closest('.dig-rail, button, a')) return; lastY = e.clientY; lastT = performance.now(); flick.grab(); };
     const move = (e) => {
       if (lastY == null) return;
       const now = performance.now();
@@ -161,6 +189,8 @@ export default function CrateDig() {
         </Canvas>
       )}
 
+      {records?.length > 0 && <SongRail records={records} current={current} onHover={(i) => flick.jumpTo(i)} onPlay={playFrom} />}
+
       <div className="dig-top">
         <button className="ghost" onClick={() => go('room')}>← Back to the room</button>
         <div>
@@ -188,7 +218,7 @@ export default function CrateDig() {
             <button className="ghost" onClick={() => queueTrack(track).catch((e) => toast(e.message))}>Queue <kbd>Q</kbd></button>
             <button className={`ghost like ${liked ? 'on' : ''}`} onClick={() => setSaved(track, !liked).then(() => toast(liked ? 'Removed from Liked Songs' : 'Added to Liked Songs')).catch((e) => toast(e.message))} aria-label={liked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}>♥</button>
           </div>
-          <p className="dig-hint">Scroll or drag to flick · ↑ ↓ one at a time</p>
+          <p className="dig-hint">Hover the list to flip · scroll or drag to flick · ↑ ↓ one at a time</p>
         </aside>
       )}
     </div>
