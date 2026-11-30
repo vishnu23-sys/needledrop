@@ -32,6 +32,7 @@ export async function loadRecords(crate) {
 /** Drop the needle on a crate, optionally starting from one record. */
 export async function playCrate(crate, tracks, start = 0) {
   const s = useStore.getState();
+  if (s.state?.context?.uri !== crate.uri || !crate.uri) s.fire('tunnel'); // a new crate: warp to it
   if (s.demo) return s.sdk.load(tracks, start, crate.uri);
   if (crate.uri) return controls.play({ context: crate.uri, offset: tracks[start]?.uri });
   return controls.play({ uris: tracks.slice(start, start + 100).map((t) => t.uri) }); // Liked Songs has no context uri

@@ -5,6 +5,10 @@ import Toasts from './Toasts.jsx';
 import NowPlaying, { useGlobalKeys } from './NowPlaying.jsx';
 import RecordRoom from './RecordRoom.jsx';
 import CrateDig from './CrateDig.jsx';
+import Queue from './Queue.jsx';
+import Search from './Search.jsx';
+import Stats from './Stats.jsx';
+import Tunnel from './Tunnel.jsx';
 
 const VIEWS = [
   ['room', 'Record room'],
@@ -15,7 +19,12 @@ const VIEWS = [
 ];
 
 export default function Shell() {
-  const { view, go, me, playerError, demo } = useStore();
+  const { view, go, me, playerError, demo, origin, set } = useStore();
+  const switchTo = (id, e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    set({ origin: [r.left + r.width / 2, r.bottom] });
+    go(id);
+  };
   const track = useStore(currentTrack);
   usePalette(track?.album?.images?.at(-1)?.url);
   useGlobalKeys();
@@ -26,17 +35,20 @@ export default function Shell() {
         <span className="brand">Needledrop</span>
         <nav>
           {VIEWS.map(([id, label]) => (
-            <button key={id} className={view === id || (id === 'room' && view === 'crate') ? 'on' : ''} onClick={() => go(id)}>{label}</button>
+            <button key={id} className={view === id || (id === 'room' && view === 'crate') ? 'on' : ''} onClick={(e) => switchTo(id, e)}>{label}</button>
           ))}
         </nav>
         <span className="me">{demo ? 'Demo mode' : me?.display_name}</span>
       </header>
       {playerError && <div className="banner">{playerError}</div>}
-      <main className="stage" data-view={view}>
-        {view === 'now' ? <NowPlaying /> : view === 'room' ? <RecordRoom /> : view === 'crate' ? <CrateDig /> : <p className="placeholder">{VIEWS.find((v) => v[0] === view)?.[1]} is coming next.</p>}
+      {/* Each view opens like a shutter from wherever you clicked (clip-path reveal). */}
+      <main key={view} className="stage reveal" data-view={view}
+        style={{ '--ox': origin ? `${origin[0]}px` : '50%', '--oy': origin ? `${origin[1] - 60}px` : '0px' }}>
+        {view === 'now' ? <NowPlaying /> : view === 'room' ? <RecordRoom /> : view === 'crate' ? <CrateDig /> : view === 'queue' ? <Queue /> : view === 'search' ? <Search /> : view === 'stats' ? <Stats /> : <p className="placeholder">{VIEWS.find((v) => v[0] === view)?.[1]} is coming next.</p>}
       </main>
       <Transport />
       <Toasts />
+      <Tunnel />
     </div>
   );
 }

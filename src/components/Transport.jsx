@@ -64,9 +64,15 @@ export default function Transport() {
       </div>
       <div className="t-controls">
         <div className="t-buttons">
+          <button className={`icon small ${s.state?.shuffle ? 'on' : ''}`} disabled={!track} aria-label="Shuffle" aria-pressed={!!s.state?.shuffle}
+            onClick={() => { const on = !s.state?.shuffle; if (on) s.fire('tunnel'); (s.demo ? Promise.resolve(s.sdk.setShuffle(on)) : controls.shuffle(on)).catch((e) => s.toast(e.message)); }}>⤨</button>
           <button className="icon" onClick={controls.prev} disabled={!track} aria-label="Previous">⏮</button>
           <button className="icon play" onClick={controls.toggle} disabled={!track} aria-label={paused ? 'Play' : 'Pause'}>{paused ? '▶' : '❚❚'}</button>
           <button className="icon" onClick={controls.next} disabled={!track} aria-label="Next">⏭</button>
+          <button className={`icon small ${s.state?.repeat_mode ? 'on' : ''}`} disabled={!track} aria-label={['Repeat off', 'Repeat crate', 'Repeat this song'][s.state?.repeat_mode ?? 0]}
+            onClick={() => { const next = ((s.state?.repeat_mode ?? 0) + 1) % 3; (s.demo ? Promise.resolve(s.sdk.setRepeat(next)) : controls.repeat(['off', 'context', 'track'][next])).catch((e) => s.toast(e.message)); }}>
+            {s.state?.repeat_mode === 2 ? '⟲¹' : '⟲'}
+          </button>
         </div>
         <div className="t-seek">
           <span>{mmss(scrub ?? pos)}</span>

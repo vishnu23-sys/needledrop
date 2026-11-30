@@ -2,7 +2,6 @@
 // Scroll (or drag) to walk down it; hover a crate to peek; click to dig through it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useStore } from '../store.js';
 import { loadCrates } from '../library.js';
@@ -35,12 +34,11 @@ function Sleeve({ tex, color, position, rotation }) {
   );
 }
 
-function Crate({ crate, index, near, labelled, onOpen }) {
+function Crate({ crate, index, near, hover, onHover, onOpen }) {
   const { position, rotation } = crateLayout(index);
   const cover = useCover(pickImage(crate.images), near);
   const printed = useMemo(() => (crate.liked ? printedSleeve('Liked Songs', 350) : null), [crate.liked]);
   const front = useRef();
-  const [hover, setHover] = useState(false);
   const wood = woodTexture();
   const backs = useMemo(() => {
     const r = mulberry32(index * 31 + 7);
@@ -60,14 +58,13 @@ function Crate({ crate, index, near, labelled, onOpen }) {
     </mesh>
   );
 
-  const count = spotify.countOf(crate);
   return (
     <group
       position={position}
       rotation={rotation}
       onClick={(e) => { e.stopPropagation(); onOpen(crate); }}
-      onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
-      onPointerOut={() => { setHover(false); document.body.style.cursor = ''; }}
+      onPointerOver={(e) => { e.stopPropagation(); onHover(index); document.body.style.cursor = 'pointer'; }}
+      onPointerOut={() => { onHover(null); document.body.style.cursor = ''; }}
     >
       {plank([0, 0.03, 0], [W, 0.06, D])}
       {plank([-W / 2, H / 2, 0], [0.05, H, D])}
@@ -80,14 +77,26 @@ function Crate({ crate, index, near, labelled, onOpen }) {
       <group ref={front} position={[0, 0.18, 0.33]}>
         <Sleeve tex={cover ?? printed} color={backs[0]} position={[0, 0.4, 0]} rotation={[0, 0, 0]} />
       </group>
-      {labelled && (
-        <Html position={[0, 1.4, 0.2]} center className={`crate-label ${hover ? 'on' : ''}`} zIndexRange={[4, 0]}>
-          <strong>{crate.name}</strong>
-          <span>{crate.owned ? (count ? `${count} records` : 'records') : 'followed · play only'}</span>
-        </Html>
-      )}
     </group>
   );
+}
+
+// Positions the DOM name labels over their crates each frame (plain DOM, no nested React roots).
+const anchor = new THREE.Vector3();
+function LabelProjector({ count, labels, walk }) {
+  useFrame(({ camera, size }) => {
+    for (let i = 0; i < count; i++) {
+      const el = labels.current[i];
+      if (!el) continue;
+      const { position, row } = crateLayout(i);
+      const ahead = row - walk.current.pos;
+      anchor.set(position[0] * 0.92, 1.38, position[2] + 0.1).project(camera);
+      const visible = anchor.z < 1 && ahead > -0.6 && ahead < 2.6;
+      el.style.opacity = visible ? String(Math.max(0, Math.min(1, 1.3 - Math.abs(ahead) * 0.45))) : '0';
+      el.style.transform = `translate(-50%, -100%) translate(${((anchor.x + 1) / 2) * size.width}px, ${((1 - anchor.y) / 2) * size.height}px)`;
+    }
+  });
+  return null;
 }
 
 function Rig({ rows, walk }) {
@@ -147,6 +156,8 @@ export default function RecordRoom() {
   const { go, toast } = useStore();
   const walk = useRef({ pos: 0, target: 0 });
   const [row, setRow] = useState(0);
+  const [hovered, setHovered] = useState(null);
+  const labels = useRef([]);
   const rows = crates ? Math.ceil(crates.length / 2) : 1;
 
   useEffect(() => { loadCrates().then(setCrates).catch((e) => toast(`Couldn’t load your playlists: ${e.message}`)); }, [toast]);
@@ -193,9 +204,21 @@ export default function RecordRoom() {
         <Lights walk={walk} />
         <Floor length={rows * ROW} />
         {crates?.map((c, i) => (
-          <Crate key={c.id} crate={c} index={i} near={Math.abs(crateLayout(i).row - row) < 4} labelled={crateLayout(i).row - row >= 0 && crateLayout(i).row - row < 2} onOpen={open} />
+          <Crate key={c.id} crate={c} index={i} near={Math.abs(crateLayout(i).row - row) < 4} hover={hovered === i} onHover={setHovered} onOpen={open} />
         ))}
+        <LabelProjector count={crates?.length ?? 0} labels={labels} walk={walk} />
       </Canvas>
+      <div className="room-labels" aria-hidden="true">
+        {crates?.map((c, i) => {
+          const count = spotify.countOf(c);
+          return (
+            <div key={c.id} ref={(el) => { labels.current[i] = el; }} className={`crate-label ${hovered === i ? 'on' : ''}`} style={{ opacity: 0 }}>
+              <strong>{c.name}</strong>
+              <span>{c.owned ? (count ? `${count} records` : 'records') : 'followed · play only'}</span>
+            </div>
+          );
+        })}
+      </div>
       <div className="room-hud">
         <p className="eyebrow">Your record room</p>
         <p className="room-hint">{crates ? `${crates.length} crates · scroll to walk the aisle · click a crate to dig` : 'Stacking your crates…'}</p>

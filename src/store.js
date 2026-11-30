@@ -16,9 +16,12 @@ export const useStore = create((set, get) => ({
   view: 'room',               // room | crate | now | queue | stats | search
   playlist: null,             // playlist open in the crate
   toasts: [],
+  fx: null,                   // one-off effects: { type: 'tunnel', id }
+  origin: null,               // where the last view switch was clicked, for the shutter reveal
   tempo: JSON.parse(localStorage.getItem('needledrop.tempo') || '{}'), // track id -> bpm (tap tempo)
 
   set: (p) => set(p),
+  fire: (type) => set({ fx: { type, id: Date.now() + Math.random() } }),
   go: (view, extra = {}) => set({ view, ...extra }),
   toast: (text) => {
     const id = Math.random().toString(36).slice(2);

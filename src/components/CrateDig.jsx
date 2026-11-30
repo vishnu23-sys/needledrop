@@ -22,10 +22,10 @@ function Record({ track, index, flick, onPick }) {
     const isNear = d > -6 && d < 14;
     if (isNear !== near) setNear(isNear);
     const up = smooth(-1, 0, d);                 // 0 = tipped forward, 1 = standing in the crate
-    const lift = Math.max(0, 1 - Math.abs(d)) * 0.62;
+    const lift = Math.max(0, 1 - Math.abs(d)) * 0.8;
     // Passed records lean against the front wall; the rest stand slightly back.
-    ref.current.rotation.x = 0.85 * (1 - up) - 0.18 * up;
-    ref.current.position.set(0, SIZE / 2 + 0.06 + lift, d >= 0 ? -d * GAP : 0.5 + Math.max(d, -8) * 0.025);
+    ref.current.rotation.x = 1.15 * (1 - up) - 0.18 * up;
+    ref.current.position.set(0, SIZE / 2 + 0.06 + lift - 0.4 * (1 - up), d >= 0 ? -d * GAP : 0.62 + Math.max(d, -8) * 0.022);
     ref.current.visible = d > -10 && d < 26;
   });
   return (
@@ -72,7 +72,7 @@ function Rig({ flick }) {
     // Look down into the crate from above the front, a bit to the right so the info card has room.
     const cx = 0.8 + pointer.x * 0.35;
     camera.position.x += (cx - camera.position.x) * (1 - Math.exp(-dt * 3));
-    camera.lookAt(0.8, 0.55, -0.7);
+    camera.lookAt(0.8, 1.0, -0.7);
   });
   return null;
 }
@@ -146,7 +146,7 @@ export default function CrateDig() {
   return (
     <div className="dig" ref={el}>
       {records && records.length > 0 && (
-        <Canvas className="dig-canvas" dpr={[1, 1.75]} camera={{ fov: 42, position: [0.8, 3.4, 4.3] }}>
+        <Canvas className="dig-canvas" dpr={[1, 1.75]} camera={{ fov: 42, position: [0.8, 2.7, 4.6] }}>
           <color attach="background" args={['#0d0b0a']} />
           <fog attach="fog" args={['#0d0b0a', 5, 11]} />
           <ambientLight intensity={0.45} />

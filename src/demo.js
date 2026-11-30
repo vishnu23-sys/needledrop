@@ -51,15 +51,15 @@ export function demoLibrary() {
 
 /** A fake turntable with the same state shape as the Spotify Web Playback SDK. */
 export function createDemoPlayer(onState) {
-  let list = [], index = 0, paused = true, position = 0, at = performance.now(), context = null;
+  let list = [], index = 0, paused = true, position = 0, at = performance.now(), context = null, shuffle = false, repeat = 0;
   const emit = () => {
     const now = performance.now();
     if (!paused) position += now - at;
     at = now;
     const cur = list[index];
-    if (cur && position >= cur.duration_ms) { index = (index + 1) % list.length; position = 0; }
+    if (cur && position >= cur.duration_ms) { if (repeat !== 2) index = (index + 1) % list.length; position = 0; }
     onState(cur ? {
-      paused, position, duration: list[index].duration_ms, timestamp: Date.now(), context: { uri: context },
+      paused, position, shuffle, repeat_mode: repeat, duration: list[index].duration_ms, timestamp: Date.now(), context: { uri: context },
       track_window: { current_track: list[index], previous_tracks: list.slice(Math.max(0, index - 2), index), next_tracks: list.slice(index + 1, index + 6) },
     } : null);
   };
@@ -71,6 +71,33 @@ export function createDemoPlayer(onState) {
     previousTrack() { if (list.length) { if (position > 3000) position = 0; else index = (index - 1 + list.length) % list.length; position = 0; emit(); } },
     seek(ms) { position = ms; at = performance.now(); emit(); },
     setVolume() {},
+    setShuffle(on) {
+      shuffle = on;
+      if (on && list.length > 1) { const cur = list[index]; const rest = list.filter((_, i) => i !== index).sort(() => Math.random() - 0.5); list = [cur, ...rest]; index = 0; }
+      emit();
+    },
+    setRepeat(mode) { repeat = mode; emit(); },
     queue(track) { list.splice(index + 1, 0, track); emit(); },
   };
+}
+
+/** Made-up listening stats in the same shapes Spotify returns. */
+export function demoStats(range) {
+  const r = mulberry32({ short_term: 1, medium_term: 2, long_term: 3 }[range] ?? 1);
+  const all = demoLibrary().flatMap((c) => c.tracks);
+  const tracks = [...all].sort(() => r() - 0.5).slice(0, 20);
+  const genres = ['indie pop', 'lo-fi', 'synthwave', 'neo soul', 'ambient', 'alt r&b', 'dream pop', 'house'];
+  const artists = ARTISTS.map((name, i) => ({
+    id: `a${i}`, name, uri: 'spotify:artist:demo',
+    images: tracks[i]?.album.images ?? [],
+    genres: [genres[Math.floor(r() * genres.length)], genres[Math.floor(r() * genres.length)]],
+  })).sort(() => r() - 0.5);
+  const now = Date.now();
+  const recent = Array.from({ length: 50 }, (_, i) => {
+    const h = [8, 9, 13, 18, 21, 22, 23, 0, 1][Math.floor(r() * 9)];
+    const d = new Date(now - i * 3600_000 * (2 + r() * 6));
+    d.setHours(h, Math.floor(r() * 60));
+    return { played_at: d.toISOString(), track: all[Math.floor(r() * all.length)] };
+  });
+  return { tracks: { items: tracks }, artists: { items: artists }, recent: { items: recent } };
 }

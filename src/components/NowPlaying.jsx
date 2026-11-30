@@ -18,6 +18,7 @@ const R = 1.42;            // record radius
 const RPM33 = (33.333 / 60) * Math.PI * 2;
 const SLEEVE_X = -0.875; // sleeve centre; the whole assembly is centred on 0
 const tmp = new THREE.Vector3();
+const BURST = 5000; // particles when a record shatters on skip
 
 function radialTex() {
   const c = document.createElement('canvas');
@@ -68,11 +69,44 @@ function Turntable({ track, palette, flipped, onFlip }) {
     return () => { live = false; };
   }, [coverUrl]);
 
+  // Particle burst: on a skip, the old record shatters where it was while the new one slides out.
+  const burst = useMemo(() => {
+    const pos = new Float32Array(BURST * 3), vel = new Float32Array(BURST * 3), col = new Float32Array(BURST * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return { geo, pos, vel, col, t: 1 };
+  }, []);
+  const burstRef = useRef(), burstMat = useRef();
+  const lastPalette = useRef(palette);
+  const firstTrack = useRef(true);
+  useEffect(() => () => burst.geo.dispose(), [burst]);
+
   // New track: tuck the record back in, then let it slide out again.
   useEffect(() => {
     if (!track) return;
+    if (!firstTrack.current && disc.current && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const cx = disc.current.position.x;
+      const label = lastPalette.current.map((c) => new THREE.Color(toHex(c)));
+      const vinyl = new THREE.Color('#2a2523'), shine = new THREE.Color('#fff1dc');
+      for (let i = 0; i < BURST; i++) {
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R;
+        const x = Math.cos(a) * r, y = Math.sin(a) * r;
+        burst.pos.set([cx + x, y, 0.01], i * 3);
+        const sp = 0.6 + Math.random() * 1.6;
+        burst.vel.set([(x / R) * sp + (Math.random() - 0.5) * 0.4, (y / R) * sp + (Math.random() - 0.5) * 0.4, (Math.random() - 0.2) * 1.4], i * 3);
+        const c = r < R * 0.36 ? label[Math.floor(Math.random() * 2)] : Math.random() < 0.12 ? shine : vinyl;
+        burst.col.set([c.r, c.g, c.b], i * 3);
+      }
+      burst.geo.attributes.position.needsUpdate = true;
+      burst.geo.attributes.color.needsUpdate = true;
+      burst.t = 0;
+    }
+    firstTrack.current = false;
+    lastPalette.current = palette;
     gsap.fromTo(motion.current, { swap: 1 }, { swap: 0, duration: 0.9, ease: 'power3.out' });
-  }, [track?.id]);
+  }, [track?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { lastPalette.current = palette; }, [palette]);
 
   // Flip the whole sleeve (record inside) with a little overshoot.
   useEffect(() => {
@@ -99,6 +133,16 @@ function Turntable({ track, palette, flipped, onFlip }) {
     haloMat.current.opacity = 0.18 + pulse * 0.55;
     disc.current.scale.setScalar(1 + pulse * 0.012);
 
+    // Burst particles drift out and fade.
+    if (burst.t < 1) {
+      burst.t = Math.min(1, burst.t + dt / 1.4);
+      const p = burst.pos, v = burst.vel, drag = Math.exp(-dt * 1.2);
+      for (let i = 0; i < p.length; i++) { p[i] += v[i] * dt; v[i] *= drag; }
+      burst.geo.attributes.position.needsUpdate = true;
+      burstMat.current.opacity = (1 - burst.t) ** 1.5;
+      burstRef.current.visible = true;
+    } else if (burstRef.current.visible) burstRef.current.visible = false;
+
     // Tilt toward the pointer.
     group.current.rotation.y += (st.pointer.x * 0.22 - group.current.rotation.y) * k(4);
     group.current.rotation.x += (-st.pointer.y * 0.12 - group.current.rotation.x) * k(4);
@@ -115,6 +159,9 @@ function Turntable({ track, palette, flipped, onFlip }) {
       </mesh>
 
       <group ref={pivot}>
+        <points ref={burstRef} geometry={burst.geo} visible={false} frustumCulled={false}>
+          <pointsMaterial ref={burstMat} size={0.03} vertexColors transparent depthWrite={false} sizeAttenuation />
+        </points>
         {/* The record, between the two panels. Side A faces the cover, side B the back. */}
         <group ref={disc} position={[SLEEVE_X, 0, 0]}>
           <group ref={spinner}>
