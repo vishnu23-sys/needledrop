@@ -5,6 +5,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { useStore } from '../store.js';
 import { loadRecords, playCrate, queueTrack, setSaved, checkSaved } from '../library.js';
 import { createFlick } from '../lib/flick.js';
+import { createScrub } from '../lib/scrub.js';
 import { artistsOf, mmss, openUrl } from '../lib/format.js';
 import { pickImage, useCover, woodTexture } from '../three/covers.js';
 import MapMaterial from '../three/MapMaterial.jsx';
@@ -69,40 +70,12 @@ function Rig({ flick }) {
   useFrame((st, dt) => {
     flick.step(dt);
     const { camera, pointer } = st;
-    // Look down into the crate from above the front, framed between the song rail and the info card.
-    const cx = 0.0 + pointer.x * 0.25;
+    // Look down into the crate from above the front, a bit to the right so the info card has room.
+    const cx = 0.8 + pointer.x * 0.2;
     camera.position.x += (cx - camera.position.x) * (1 - Math.exp(-dt * 3));
-    camera.lookAt(0.0, 1.0, -0.7);
+    camera.lookAt(0.8, 1.0, -0.7);
   });
   return null;
-}
-
-/** Every record in the crate as a list. Hovering a row flips the crate to it; clicking plays from it. */
-function SongRail({ records, current, onHover, onPlay }) {
-  const list = useRef();
-  const over = useRef(false);
-  // Keep the current record in view while flicking, but don't fight the mouse when it's on the list.
-  useEffect(() => {
-    if (over.current) return;
-    list.current?.querySelector(`[data-i="${current}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [current]);
-  const stop = (e) => e.stopPropagation(); // the list scrolls itself (the crate's own handlers skip it too)
-  return (
-    <nav className="dig-rail" aria-label="Records in this crate"
-      onPointerEnter={() => { over.current = true; }} onPointerLeave={() => { over.current = false; }}
-      onWheel={stop}>
-      <ol ref={list}>
-        {records.map((t, i) => (
-          <li key={`${t.id}-${i}`}>
-            <button data-i={i} className={i === current ? 'on' : ''} onPointerEnter={() => onHover(i)} onFocus={() => onHover(i)} onClick={() => onPlay(i)}>
-              <span className="dr-n">{i + 1}</span>
-              <span className="dr-t"><b>{t.name}</b><i>{artistsOf(t)}</i></span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
 }
 
 const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
@@ -133,11 +106,24 @@ export default function CrateDig() {
   useEffect(() => {
     const node = el.current;
     if (!node || !records) return;
-    const onWheel = (e) => { if (e.target.closest('.dig-rail')) return; e.preventDefault(); flick.push(e.deltaY * 0.018); };
+    const onWheel = (e) => { e.preventDefault(); flick.push(e.deltaY * 0.018); };
     let lastY = null, lastT = 0;
-    const down = (e) => { if (e.target.closest('.dig-rail, button, a')) return; lastY = e.clientY; lastT = performance.now(); flick.grab(); };
+    const down = (e) => { if (e.target.closest('button, a, .dig-card')) return; lastY = e.clientY; lastT = performance.now(); flick.grab(); };
+    // Hover to flip: moving the mouse up and down over the crate walks through the records,
+    // no click or scroll needed (down = forward, like the wheel).
+    const scrub = createScrub(26);
+    let hoverY = null;
+    const overCrate = (e) => node.contains(e.target) && !e.target.closest('button, a, .dig-card, .dig-top');
     const move = (e) => {
-      if (lastY == null) return;
+      if (lastY == null) {
+        if (e.pointerType === 'touch' || e.buttons || !overCrate(e)) { hoverY = null; scrub.reset(); return; }
+        if (hoverY != null) {
+          const n = scrub.feed(e.clientY - hoverY);
+          if (n) flick.jumpTo((flick.target ?? Math.round(flick.pos)) + n);
+        }
+        hoverY = e.clientY;
+        return;
+      }
       const now = performance.now();
       flick.drag((lastY - e.clientY) * 0.012, (now - lastT) / 1000);
       lastY = e.clientY; lastT = now;
@@ -157,7 +143,7 @@ export default function CrateDig() {
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
     addEventListener('keydown', onKey);
-    const t = setInterval(() => setCurrent(Math.min(records.length - 1, Math.max(0, Math.round(flick.pos)))), 80);
+    const t = setInterval(() => setCurrent(Math.min(records.length - 1, Math.max(0, Math.round(flick.target ?? flick.pos)))), 80);
     return () => {
       node.removeEventListener('wheel', onWheel);
       node.removeEventListener('pointerdown', down);
@@ -189,8 +175,6 @@ export default function CrateDig() {
         </Canvas>
       )}
 
-      {records?.length > 0 && <SongRail records={records} current={current} onHover={(i) => flick.jumpTo(i)} onPlay={playFrom} />}
-
       <div className="dig-top">
         <button className="ghost" onClick={() => go('room')}>← Back to the room</button>
         <div>
@@ -218,7 +202,7 @@ export default function CrateDig() {
             <button className="ghost" onClick={() => queueTrack(track).catch((e) => toast(e.message))}>Queue <kbd>Q</kbd></button>
             <button className={`ghost like ${liked ? 'on' : ''}`} onClick={() => setSaved(track, !liked).then(() => toast(liked ? 'Removed from Liked Songs' : 'Added to Liked Songs')).catch((e) => toast(e.message))} aria-label={liked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}>♥</button>
           </div>
-          <p className="dig-hint">Hover the list to flip · scroll or drag to flick · ↑ ↓ one at a time</p>
+          <p className="dig-hint">Move the mouse over the crate to flip · scroll to flick · ↑ ↓ one at a time</p>
         </aside>
       )}
     </div>

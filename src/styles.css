@@ -366,16 +366,3 @@ a.s-name:hover { text-decoration: underline; }
 .room-peek.right { left: auto; right: 34px; }
 .rp-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
 
-/* Crate digging: the song rail. Hover a row to flip the crate to that record. */
-.dig-rail { position: absolute; left: 24px; top: 86px; bottom: 16px; width: min(260px, 30vw); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(14px); overflow: hidden; z-index: 2; }
-.dig-rail ol { list-style: none; margin: 0; padding: 6px; height: 100%; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
-.dig-rail button { width: 100%; display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: center; padding: 7px 8px; border: 0; border-radius: 8px; background: none; text-align: left; transition: background .12s; }
-.dig-rail button:hover { background: rgba(255,255,255,0.06); }
-.dig-rail button.on { background: color-mix(in srgb, var(--c1) 20%, transparent); }
-.dig-rail button.on b { color: #fff; }
-.dr-n { font: 11px var(--mono); color: var(--ink-3); text-align: right; }
-.dig-rail button.on .dr-n { color: var(--c1); }
-.dr-t { display: flex; flex-direction: column; min-width: 0; }
-.dr-t b, .dr-t i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
-.dr-t b { font-weight: 500; font-size: 13px; color: var(--ink); }
-.dr-t i { font-size: 11.5px; color: var(--ink-2); }
