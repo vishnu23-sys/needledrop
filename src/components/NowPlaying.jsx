@@ -11,6 +11,7 @@ import { artistsOf, openUrl } from '../lib/format.js';
 import { DEFAULT_PALETTE } from '../hooks/usePalette.js';
 import { grooveTexture, labelTexture, loadCover, sleeveBackTexture } from '../three/textures.js';
 import { toHex } from '../lib/palette.js';
+import MapMaterial from '../three/MapMaterial.jsx';
 
 const SIZE = 3;            // sleeve width/height
 const R = 1.42;            // record radius
@@ -124,13 +125,13 @@ function Turntable({ track, palette, flipped, onFlip }) {
             {labelA && (
               <mesh position={[0, 0, 0.002]}>
                 <circleGeometry args={[R * 0.36, 96]} />
-                <meshStandardMaterial map={labelA} roughness={0.8} />
+                <MapMaterial map={labelA} roughness={0.8} />
               </mesh>
             )}
             {labelB && (
               <mesh position={[0, 0, -0.002]} rotation={[0, Math.PI, 0]}>
                 <circleGeometry args={[R * 0.36, 96]} />
-                <meshStandardMaterial map={labelB} roughness={0.8} />
+                <MapMaterial map={labelB} roughness={0.8} />
               </mesh>
             )}
           </group>
@@ -145,11 +146,11 @@ function Turntable({ track, palette, flipped, onFlip }) {
         {/* Sleeve: front panel (cover, untouched), back panel, and three closed edges. The right edge is open. */}
         <mesh position={[SLEEVE_X, 0, GAP]} {...flip}>
           <planeGeometry args={[SIZE, SIZE]} />
-          <meshStandardMaterial map={cover} color={cover ? '#ffffff' : toHex(palette[2])} roughness={0.55} />
+          <MapMaterial map={cover} color={cover ? '#ffffff' : toHex(palette[2])} roughness={0.55} />
         </mesh>
         <mesh position={[SLEEVE_X, 0, -GAP]} rotation={[0, Math.PI, 0]} {...flip}>
           <planeGeometry args={[SIZE, SIZE]} />
-          <meshStandardMaterial map={back} color="#ffffff" roughness={0.9} />
+          <MapMaterial map={back} color="#ffffff" roughness={0.9} />
         </mesh>
         <mesh position={[SLEEVE_X - SIZE / 2, 0, 0]}>
           <boxGeometry args={[0.012, SIZE, GAP * 2]} />
