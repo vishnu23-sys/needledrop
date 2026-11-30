@@ -5,7 +5,7 @@ import { useStore } from '../store.js';
 import { spotify } from '../spotify/api.js';
 import { loadCrates, playCrate } from '../library.js';
 import { useRecords } from '../hooks/useRecords.js';
-import { artistsOf, mmss, openUrl } from '../lib/format.js';
+import { artistsOf, isPlayable, mmss, openUrl } from '../lib/format.js';
 import { pickImage } from '../three/covers.js';
 
 const hours = (ms) => {
@@ -26,7 +26,7 @@ function Peek({ crate }) {
   useEffect(() => { list.current?.scrollTo(0, 0); }, [crate]);
   if (!crate) return <aside className="sh-peek empty"><p>Rest on a crate to see what’s inside.</p></aside>;
 
-  const play = (start) => playCrate(crate, tracks ?? [], start).then(() => go('now')).catch((e) => toast(e.message));
+  const play = (start, opts) => playCrate(crate, tracks ?? [], start, opts).then(() => go('now')).catch((e) => toast(e.message));
   const all = spotify.countOf(crate);
   const count = tracks?.length || all;
   const partial = tracks?.length > 0 && all > tracks.length; // Liked Songs loads the first 500
@@ -43,7 +43,7 @@ function Peek({ crate }) {
             {partial ? `First ${count} of ${all.toLocaleString('en')} records` : count ? `${count} records` : ''}{total ? ` · ${hours(total)}` : ''}{crate.owner?.display_name && !crate.owned ? ` · by ${crate.owner.display_name}` : ''}
           </p>
           <div className="sh-peek-actions">
-            <button className="cta" onClick={() => play(0)} disabled={!crate.uri && !tracks?.length}>Play crate</button>
+            <button className="cta" onClick={() => play(0, { exact: false })} disabled={!crate.uri && !tracks?.length}>Play crate</button>
             <button className="ghost" onClick={() => go('crate', { playlist: crate })}>Dig in</button>
           </div>
         </div>
@@ -56,7 +56,8 @@ function Peek({ crate }) {
         )}
         {tracks?.map((t, i) => (
           <li key={`${t.id}-${i}`}>
-            <button className="sh-track" onClick={() => play(i)} title={`Play ${crate.name} from “${t.name}”`}>
+            <button className={`sh-track ${isPlayable(t) ? '' : 'dead'}`} onClick={() => play(i)}
+              title={isPlayable(t) ? `Play ${crate.name} from “${t.name}”` : 'Spotify can’t play this one on your account'}>
               <span className="sh-n">{i + 1}</span>
               <img src={t.album?.images?.at(-1)?.url} alt="" loading="lazy" />
               <span className="sh-t"><span className="sh-title">{t.name}</span><span className="sh-artist">{artistsOf(t)}</span></span>

@@ -6,7 +6,7 @@ import { useStore } from '../store.js';
 import { loadRecords, playCrate, queueTrack, setSaved, checkSaved } from '../library.js';
 import { createFlick } from '../lib/flick.js';
 import { createScrub } from '../lib/scrub.js';
-import { artistsOf, mmss, openUrl } from '../lib/format.js';
+import { artistsOf, isPlayable, mmss, openUrl } from '../lib/format.js';
 import { pickImage, useCover, woodTexture } from '../three/covers.js';
 import MapMaterial from '../three/MapMaterial.jsx';
 
@@ -95,9 +95,9 @@ export default function CrateDig() {
   const track = records?.[current];
   useEffect(() => { if (track) checkSaved(track).catch(() => {}); }, [track]);
 
-  const playFrom = async (i) => {
+  const playFrom = async (i, opts) => {
     try {
-      await playCrate(crate, records, i);
+      await playCrate(crate, records, i, opts);
       toast(`Dropping the needle on “${records[i].name}”`);
       setTimeout(() => go('now'), 500);
     } catch (e) { toast(`Couldn’t play: ${e.message}`); }
@@ -187,7 +187,7 @@ export default function CrateDig() {
           <p className="eyebrow">Digging through</p>
           <h2 className="dig-name">{crate.name}</h2>
         </div>
-        {records?.length > 0 && <button className="cta small" onClick={() => playFrom(0)}>Play this crate</button>}
+        {records?.length > 0 && <button className="cta small" onClick={() => playFrom(0, { exact: false })}>Play this crate</button>}
       </div>
 
       {records && records.length === 0 && (
@@ -203,9 +203,10 @@ export default function CrateDig() {
           <a className="dig-title" href={openUrl(track.uri)} target="_blank" rel="noreferrer">{track.name}</a>
           <p className="dig-artist">{artistsOf(track)}</p>
           <p className="dig-meta">{track.album?.name} · {mmss(track.duration_ms)}</p>
+          {!isPlayable(track) && <p className="dig-dead">Spotify can’t play this one on your account (not available in your region).</p>}
           <div className="dig-actions">
-            <button className="cta small" onClick={() => playFrom(current)}>Play from here <kbd>↵</kbd></button>
-            <button className="ghost" onClick={() => queueTrack(track).catch((e) => toast(e.message))}>Queue <kbd>Q</kbd></button>
+            <button className="cta small" disabled={!isPlayable(track)} onClick={() => playFrom(current)}>Play from here <kbd>↵</kbd></button>
+            <button className="ghost" disabled={!isPlayable(track)} onClick={() => queueTrack(track).catch((e) => toast(e.message))}>Queue <kbd>Q</kbd></button>
             <button className={`ghost like ${liked ? 'on' : ''}`} onClick={() => setSaved(track, !liked).then(() => toast(liked ? 'Removed from Liked Songs' : 'Added to Liked Songs')).catch((e) => toast(e.message))} aria-label={liked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}>♥</button>
           </div>
           <p className="dig-hint">Move the mouse over the crate to flip · scroll to flick · ↑ ↓ one at a time</p>

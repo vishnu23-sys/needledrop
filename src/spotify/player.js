@@ -105,7 +105,9 @@ export const controls = {
   play: async ({ context, uris, offset } = {}) => {
     unlockAudio();
     const id = await ensureHere();
-    const body = context ? { context_uri: context, ...(offset ? { offset: { uri: offset } } : {}) } : uris ? { uris } : undefined;
+    // offset: a track uri inside a context, or a position in a list of uris (keeps the first song first, even on shuffle).
+    const at = offset == null ? {} : { offset: typeof offset === 'number' ? { position: offset } : { uri: offset } };
+    const body = context ? { context_uri: context, ...at } : uris ? { uris, ...at } : undefined;
     await spotify.play(body, id);
     if (isRemote()) soon();
   },

@@ -3,6 +3,7 @@ import { useStore } from './store.js';
 import { api, spotify } from './spotify/api.js';
 import { controls } from './spotify/player.js';
 import { demoLibrary } from './demo.js';
+import { isPlayable, sameTrack } from './lib/format.js';
 
 const isDemo = () => useStore.getState().demo;
 
@@ -30,22 +31,43 @@ export async function loadRecords(crate) {
 }
 
 /** Drop the needle on a crate, optionally starting from one record. */
-export async function playCrate(crate, tracks, start = 0) {
+/** `exact`: you picked this song, so refuse if it can't play. Otherwise start at the next one that can. */
+export async function playCrate(crate, tracks, start = 0, { exact = true } = {}) {
+  if (!exact) { const i = tracks.findIndex((t, k) => k >= start && isPlayable(t)); if (i >= 0) start = i; }
   const s = useStore.getState();
   if (s.state?.context?.uri !== crate.uri || !crate.uri) s.fire('tunnel'); // a new crate: warp to it
   if (s.demo) return s.sdk.load(tracks, start, crate.uri);
-  if (crate.uri) return controls.play({ context: crate.uri, offset: tracks[start]?.uri });
-  return controls.play({ uris: tracks.slice(start, start + 100).map((t) => t.uri) }); // Liked Songs has no context uri
+  const first = tracks[start];
+  if (first && !isPlayable(first)) throw new Error(`Spotify can’t play “${first.name}” on your account (not available in your region).`);
+  if (crate.uri) await controls.play({ context: crate.uri, offset: first?.uri });
+  // Liked Songs has no context uri: send the songs themselves, minus ones Spotify would skip anyway.
+  else await controls.play({ uris: tracks.slice(start).filter(isPlayable).slice(0, 100).map((t) => t.uri), offset: 0 });
+  if (first) confirmStart(first);
+}
+
+/** If Spotify starts a different song than the one you picked, say so instead of failing silently. */
+function confirmStart(asked) {
+  const started = performance.now();
+  const stop = useStore.subscribe((s) => {
+    const now = s.state?.track_window?.current_track;
+    if (!now || s.stateAt < started) return;
+    stop(); clearTimeout(t);
+    if (!sameTrack(asked, now)) s.toast(`Spotify skipped “${asked.name}” and started “${now.name}” instead. It may not be playable on your account.`);
+  });
+  const t = setTimeout(stop, 5000);
 }
 
 export async function playTrack(track) {
   const s = useStore.getState();
   if (s.demo) return s.sdk.load([track], 0, null);
-  return controls.play({ uris: [track.uri] });
+  if (!isPlayable(track)) throw new Error(`Spotify can’t play “${track.name}” on your account (not available in your region).`);
+  await controls.play({ uris: [track.uri] });
+  confirmStart(track);
 }
 
 export async function queueTrack(track) {
   const s = useStore.getState();
+  if (!isPlayable(track)) throw new Error(`Spotify can’t play “${track.name}” on your account.`);
   if (s.demo) s.sdk.queue(track);
   else await controls.queue(track.uri);
   s.toast(`Queued “${track.name}”`);
