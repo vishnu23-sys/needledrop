@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tapsToTempo, beatPulse } from '../src/lib/tempo.js';
+import { tapsToTempo, beatPulse, beatIndex } from '../src/lib/tempo.js';
 
 describe('tap tempo', () => {
   it('needs at least 4 taps', () => {
@@ -48,5 +48,20 @@ describe('beatPulse', () => {
     expect(tapsToTempo(veryFast).bpm).toBeLessThanOrEqual(200);
     const normal = [0, 1, 2, 3].map((i) => i * 500); // 120 BPM stays as is
     expect(tapsToTempo(normal).bpm).toBeCloseTo(120);
+  });
+
+  it('gives up instead of hanging when every tap lands at the same song position (paused)', () => {
+    expect(tapsToTempo([5000, 5000, 5000, 5000])).toBeNull();
+    expect(tapsToTempo([5000, 5000, 5001, 5001, 5002])).toBeNull(); // too close together to be a beat
+  });
+
+  it('counts beats from the tapped grid (120 BPM: a beat every 500ms)', () => {
+    const tempo = { bpm: 120, offset: 100 };
+    expect(beatIndex(tempo, 100)).toBe(0);
+    expect(beatIndex(tempo, 599)).toBe(0);
+    expect(beatIndex(tempo, 600)).toBe(1);
+    expect(beatIndex(tempo, 2100)).toBe(4);
+    expect(beatIndex(tempo, 50)).toBe(-1); // before the first tapped beat
+    expect(beatIndex(null, 1000)).toBe(0);
   });
 });

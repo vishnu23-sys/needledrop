@@ -11,6 +11,8 @@ export function tapsToTempo(taps) {
   if (run.length < 4) return null;
   const gaps = run.slice(1).map((t, i) => t - run[i]).sort((a, b) => a - b);
   let period = gaps[Math.floor(gaps.length / 2)];
+  // Taps closer than 100ms aren't a beat (e.g. the song is paused, so every tap lands on the same spot).
+  if (!(period >= 100)) return null;
   while (60000 / period > MAX_BPM) period *= 2;
   // Circular mean of where each tap lands inside a beat.
   let x = 0, y = 0;
@@ -25,4 +27,10 @@ export function beatPulse(tempo, ms) {
   const period = 60000 / tempo.bpm;
   const phase = ((((ms - tempo.offset) % period) + period) % period) / period;
   return (1 - phase) ** 4;
+}
+
+/** Which beat of the tapped grid we're on (0 = the beat the taps lined up with). */
+export function beatIndex(tempo, ms) {
+  if (!tempo) return 0;
+  return Math.floor((ms - tempo.offset) / (60000 / tempo.bpm));
 }

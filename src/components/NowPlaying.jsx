@@ -12,6 +12,7 @@ import { DEFAULT_PALETTE } from '../hooks/usePalette.js';
 import { grooveTexture, labelTexture, loadCover, sleeveBackTexture } from '../three/textures.js';
 import { toHex } from '../lib/palette.js';
 import MapMaterial from '../three/MapMaterial.jsx';
+import Aurora from './Aurora.jsx';
 
 const SIZE = 3;            // sleeve width/height
 const R = 1.42;            // record radius
@@ -230,7 +231,8 @@ export default function NowPlaying() {
     const onKey = (e) => {
       if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'f' || e.key === 'F') setFlipped((f) => !f);
-      if ((e.key === 't' || e.key === 'T') && track) {
+      if ((e.key === 't' || e.key === 'T') && track && !e.repeat) { // holding T down isn't tapping
+        if (useStore.getState().state?.paused) { useStore.getState().toast('Play the song, then tap along to the beat'); return; }
         taps.current = [...taps.current, positionNow()].slice(-16);
         const tt = tapsToTempo(taps.current);
         if (tt) useStore.getState().setTempo(track.id, tt);
@@ -253,6 +255,7 @@ export default function NowPlaying() {
 
   return (
     <div className="np">
+      <Aurora />
       <Canvas className="np-canvas" camera={{ position: [0, 0, 7], fov: 35 }} dpr={[1, 2]} gl={{ antialias: true }} onCreated={(st) => { if (import.meta.env.DEV) window.__np = st; }}>
         <ambientLight intensity={0.55} />
         <directionalLight position={[-3, 4, 6]} intensity={2.2} color="#fff1dc" />

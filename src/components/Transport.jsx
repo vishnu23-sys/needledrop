@@ -23,6 +23,18 @@ export default function Transport() {
   const dur = s.state?.duration ?? 0;
   const pos = positionNow(s);
   const [scrub, setScrub] = useState(null);
+  const scrubRef = useRef(null); // the latest drag value, for the release handler
+  const commitScrub = () => {
+    if (scrubRef.current == null) return;
+    controls.seek(scrubRef.current);
+    scrubRef.current = null;
+    setScrub(null);
+  };
+  // Let go anywhere (even off the bar) and the seek still happens.
+  useEffect(() => {
+    addEventListener('pointerup', commitScrub);
+    return () => removeEventListener('pointerup', commitScrub);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const liked = track ? s.saved[track.uri] : false;
   const seekRef = useRef(null);
 
@@ -77,9 +89,8 @@ export default function Transport() {
         <div className="t-seek">
           <span>{mmss(scrub ?? pos)}</span>
           <input ref={seekRef} type="range" min="0" max={dur || 1} value={scrub ?? pos} disabled={!track}
-            onChange={(e) => setScrub(Number(e.target.value))}
-            onPointerUp={() => { if (scrub != null) { controls.seek(scrub); setScrub(null); } }}
-            onKeyUp={() => { if (scrub != null) { controls.seek(scrub); setScrub(null); } }}
+            onChange={(e) => { scrubRef.current = Number(e.target.value); setScrub(scrubRef.current); }}
+            onKeyUp={commitScrub}
             aria-label="Seek" />
           <span>{mmss(dur)}</span>
         </div>

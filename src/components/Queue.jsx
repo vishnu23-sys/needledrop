@@ -87,8 +87,15 @@ export default function Queue() {
   return (
     <div className="queue">
       <div className="q-now">
-        <div className={`q-record ${s.state && !s.state.paused ? 'spinning' : ''}`}>
-          {track && <img src={pickImage(track.album?.images)} alt={track.album?.name} />}
+        {/* The cover stays square and untouched as the sleeve; the record slides out of it and spins. */}
+        <div className={`q-deck ${track ? 'out' : ''} ${s.state && !s.state.paused ? 'spinning' : ''}`}>
+          <div className="q-disc" aria-hidden="true">
+            <div className="q-vinyl">
+              <div className="q-disc-label"><span>{track?.name ?? ''}</span><i /></div>
+            </div>
+            <div className="q-sheen" />
+          </div>
+          {track ? <img className="q-sleeve" src={pickImage(track.album?.images)} alt={track.album?.name} /> : <div className="q-sleeve empty" />}
         </div>
         <p className="eyebrow">On the turntable</p>
         <h2>{track?.name ?? 'Nothing yet'}</h2>

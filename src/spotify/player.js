@@ -32,7 +32,7 @@ export async function startPlayer() {
   player.addListener('playback_error', ({ message }) => useStore.getState().toast(`Playback hiccup: ${message}`));
   player.addListener('ready', ({ device_id }) => set({ deviceId: device_id, playerError: null }));
   player.addListener('not_ready', () => set({ deviceId: null }));
-  player.addListener('player_state_changed', (state) => set({ state, stateAt: performance.now() }));
+  player.addListener('player_state_changed', (state) => { if (state && !staleAfterSeek(state)) set({ state, stateAt: performance.now() }); });
   set({ sdk: player });
   await player.connect();
   return player;
@@ -40,6 +40,24 @@ export async function startPlayer() {
 
 /** Browsers block audio until a click; call this from the first click. */
 export const unlockAudio = () => useStore.getState().sdk?.activateElement?.();
+
+// Right after a seek, Spotify can still report the old position for a moment. Show the new spot
+// straight away and ignore reports that disagree with it until they catch up (or 2.5s pass).
+let seekGuard = null;
+function staleAfterSeek(state) {
+  if (!seekGuard) return false;
+  const now = performance.now();
+  if (now > seekGuard.until) { seekGuard = null; return false; }
+  const expected = seekGuard.ms + (state.paused ? 0 : now - seekGuard.at);
+  if (Math.abs(state.position - expected) > 1500) return true;
+  seekGuard = null; // caught up
+  return false;
+}
+function optimisticSeek(ms) {
+  const { state, set } = useStore.getState();
+  seekGuard = { ms, at: performance.now(), until: performance.now() + 2500 };
+  if (state) set({ state: { ...state, position: ms }, stateAt: performance.now() });
+}
 
 // Remote mode: poll what the other device is playing and keep the store in the SDK's state shape.
 let polling = null, lastTrack = null, nextTracks = [];
@@ -55,13 +73,16 @@ async function poll() {
       lastTrack = p.item.id;
       nextTracks = (await spotify.queue().catch(() => null))?.queue ?? [];
     }
+    const next = toSdkState(p, nextTracks);
+    if (next && staleAfterSeek(next)) return;
     useStore.getState().set({
-      state: toSdkState(p, nextTracks), stateAt: performance.now(),
+      state: next, stateAt: performance.now(),
       remote: { id: p?.device?.id ?? null, name: p?.device?.name ?? null },
     });
   } catch { /* a missed poll is fine; the next one catches up */ }
 }
 const soon = () => setTimeout(poll, 350);
+let volTimer = null;
 const isRemote = () => !useStore.getState().deviceId && !!useStore.getState().remote;
 
 // Controls. Each one makes sure there's a device to play on first: this tab, or in remote mode
@@ -92,14 +113,15 @@ export const controls = {
   prev: () => (isRemote() ? remoteDo(async () => spotify.previous(await ensureHere()))() : useStore.getState().sdk?.previousTrack()),
   seek: (ms) => {
     const at = Math.max(0, Math.round(ms));
+    optimisticSeek(at);
     return isRemote() ? remoteDo(async () => spotify.seek(at, await ensureHere()))() : useStore.getState().sdk?.seek(at);
   },
   volume: (v) => {
     localStorage.setItem('needledrop.volume', String(v));
     useStore.getState().set({ volume: v });
-    return isRemote()
-      ? remoteDo(async () => spotify.volume(Math.round(v * 100), await ensureHere()))()
-      : useStore.getState().sdk?.setVolume(v);
+    if (!isRemote()) return useStore.getState().sdk?.setVolume(v);
+    clearTimeout(volTimer); // dragging the slider: wait until it settles before telling Spotify
+    volTimer = setTimeout(remoteDo(async () => spotify.volume(Math.round(v * 100), await ensureHere())), 200);
   },
   /** Play a playlist/album (optionally from a track uri) or a list of track uris. */
   play: async ({ context, uris, offset } = {}) => {
