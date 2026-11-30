@@ -79,7 +79,13 @@ code { font-family: var(--mono); font-size: 0.9em; background: rgba(255,255,255,
 .topbar nav { display: flex; gap: 4px; flex: 1; }
 .topbar nav button { background: none; border: 0; padding: 7px 12px; border-radius: 999px; color: var(--ink-2); }
 .topbar nav button.on, .topbar nav button:hover { color: var(--ink); background: rgba(255,255,255,0.07); }
-.me { color: var(--ink-3); font-size: 13px; }
+.me { position: relative; font-size: 13px; }
+.me-btn { background: none; border: 1px solid transparent; border-radius: 999px; padding: 6px 12px; color: var(--ink-3); }
+.me-btn:hover, .me-btn[aria-expanded=true] { color: var(--ink); border-color: var(--line); background: rgba(255,255,255,0.05); }
+.me-btn span { font-size: 10px; margin-left: 2px; }
+.me-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; padding: 6px; display: grid; background: rgba(24,20,18,0.97); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,0.5); z-index: 20; animation: rp-in .16s ease-out; }
+.me-menu > * { text-align: left; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); text-decoration: none; font-size: 14px; }
+.me-menu > *:hover { background: rgba(255,255,255,0.07); color: var(--ink); }
 .banner { padding: 10px 22px; background: rgba(184,69,47,0.25); border-bottom: 1px solid rgba(184,69,47,0.5); font-size: 14px; }
 .topbar { grid-row: 1; }
 .banner { grid-row: 2; }

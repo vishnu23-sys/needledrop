@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { logout } from '../spotify/auth.js';
 import { useStore, currentTrack } from '../store.js';
 import { usePalette } from '../hooks/usePalette.js';
 import Transport from './Transport.jsx';
@@ -23,6 +24,39 @@ const VIEWS = [
   ['stats', 'Your listening'],
 ];
 
+/** Your name in the top right; click it for Log out (or Leave demo). */
+function AccountMenu({ me, demo }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef();
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    addEventListener('pointerdown', close);
+    addEventListener('keydown', esc);
+    return () => { removeEventListener('pointerdown', close); removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div className="me" ref={box}>
+      <button className="me-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {demo ? 'Demo mode' : me?.display_name ?? 'You'} <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="me-menu" role="menu">
+          {demo ? (
+            <button role="menuitem" onClick={() => location.assign(location.pathname)}>Leave demo</button>
+          ) : (
+            <>
+              {me?.external_urls?.spotify && <a role="menuitem" href={me.external_urls.spotify} target="_blank" rel="noreferrer">Your Spotify profile ↗</a>}
+              <button role="menuitem" onClick={logout}>Log out</button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Shell() {
   const { view, go, me, playerError, remote, deviceId, demo, origin, set } = useStore();
   const switchTo = (id, e) => {
@@ -44,7 +78,7 @@ export default function Shell() {
             <button key={id} className={view === id || (id === 'room' && view === 'crate') ? 'on' : ''} onClick={(e) => switchTo(id, e)}>{label}</button>
           ))}
         </nav>
-        <span className="me">{demo ? 'Demo mode' : me?.display_name}</span>
+        <AccountMenu me={me} demo={demo} />
       </header>
       {playerError ? <div className="banner">{playerError}</div> : remote && !deviceId && !demo && (
         <div className="banner">

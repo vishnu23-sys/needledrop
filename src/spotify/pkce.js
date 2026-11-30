@@ -32,7 +32,7 @@ export async function challengeFor(verifier) {
   return base64url(new Uint8Array(hash));
 }
 
-export function buildAuthUrl({ clientId, redirectUri, challenge, state }) {
+export function buildAuthUrl({ clientId, redirectUri, challenge, state, showDialog = false }) {
   const p = new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
@@ -42,6 +42,7 @@ export function buildAuthUrl({ clientId, redirectUri, challenge, state }) {
     redirect_uri: redirectUri,
     state,
   });
+  if (showDialog) p.set('show_dialog', 'true'); // lets you pick a different account ("Not you?")
   return `https://accounts.spotify.com/authorize?${p}`;
 }
 

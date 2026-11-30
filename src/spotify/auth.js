@@ -1,4 +1,5 @@
 // Browser side of the login: redirect to Spotify, swap the code for tokens, keep them fresh.
+import { useStore } from '../store.js';
 import { buildAuthUrl, challengeFor, needsRefresh, randomString, readCallback, tokensFromResponse } from './pkce.js';
 
 export const CLIENT_ID = import.meta.env.VITE_SPOTIFY_CLIENT_ID || '';
@@ -14,12 +15,16 @@ export async function login() {
   const state = randomString(16);
   sessionStorage.setItem('needledrop.verifier', verifier);
   sessionStorage.setItem('needledrop.state', state);
-  location.assign(buildAuthUrl({ clientId: CLIENT_ID, redirectUri: REDIRECT_URI, challenge: await challengeFor(verifier), state }));
+  // After a logout, have Spotify show its account screen so you can switch accounts.
+  const showDialog = localStorage.getItem('needledrop.loggedOut') === '1';
+  location.assign(buildAuthUrl({ clientId: CLIENT_ID, redirectUri: REDIRECT_URI, challenge: await challengeFor(verifier), state, showDialog }));
 }
 
 export function logout() {
+  useStore.getState().sdk?.disconnect?.(); // take the "Needledrop" device off your Spotify
   localStorage.removeItem(KEY);
   localStorage.removeItem('needledrop.me');
+  localStorage.setItem('needledrop.loggedOut', '1');
   location.assign(REDIRECT_URI);
 }
 
@@ -47,6 +52,7 @@ export async function initAuth() {
     if (cb.error) throw new Error(cb.error === 'access_denied' ? 'You cancelled the Spotify login.' : `Spotify said: ${cb.error}`);
     if (!verifier || cb.state !== state) throw new Error('That login link was stale. Try logging in again.');
     await tokenRequest({ grant_type: 'authorization_code', code: cb.code, redirect_uri: REDIRECT_URI, code_verifier: verifier });
+    localStorage.removeItem('needledrop.loggedOut');
     return true;
   }
   return !!load()?.refresh;

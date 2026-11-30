@@ -20,6 +20,12 @@ describe('pkce helpers', () => {
     expect(p.get('scope').split(' ')).toEqual(SCOPES);
   });
 
+  it('asks Spotify to show the "Not you?" account screen after a logout', () => {
+    const base = { clientId: 'abc', redirectUri: 'http://127.0.0.1:5173/', challenge: 'xyz', state: 's1' };
+    expect(new URL(buildAuthUrl(base)).searchParams.has('show_dialog')).toBe(false);
+    expect(new URL(buildAuthUrl({ ...base, showDialog: true })).searchParams.get('show_dialog')).toBe('true');
+  });
+
   it('asks for the scopes the player needs', () => {
     for (const s of ['streaming', 'user-read-private', 'user-modify-playback-state', 'user-library-read', 'user-top-read']) {
       expect(SCOPES).toContain(s);
