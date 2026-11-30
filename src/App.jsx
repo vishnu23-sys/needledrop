@@ -9,6 +9,9 @@ import Shell from './components/Shell.jsx';
 import { createDemoPlayer } from './demo.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
+const ME_KEY = 'needledrop.me';
+const readMe = () => { try { return JSON.parse(localStorage.getItem(ME_KEY)); } catch { return null; } };
+const saveMe = (me) => localStorage.setItem(ME_KEY, JSON.stringify({ me, at: Date.now() }));
 
 let booted = false; // StrictMode runs effects twice in dev; boot once.
 
@@ -28,7 +31,14 @@ export default function App() {
     initAuth()
       .then(async (inside) => {
         if (!inside) return set({ auth: 'out' });
-        set({ auth: 'in', me: await spotify.me() });
+        // Who you are, remembered so a hiccup on Spotify's /me can't lock you out. Refreshed once a day.
+        const cached = readMe();
+        let me = cached?.me ?? null;
+        if (!cached || Date.now() - cached.at > 86400000) {
+          me = await spotify.me().then((m) => { saveMe(m); return m; }).catch(() => me);
+        }
+        set({ auth: 'in', me });
+        if (!me) useStore.getState().toast('Spotify is busy right now, so a few things (like your name) may be missing.');
         startPlayer().catch(() => startRemote());
       })
       .catch((e) => set({ auth: 'error', authError: e.message }));

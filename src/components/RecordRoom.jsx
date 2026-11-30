@@ -241,7 +241,7 @@ export default function RecordRoom() {
           return (
             <div key={c.id} ref={(el) => { labels.current[i] = el; }} className={`crate-label ${hovered === i ? 'on' : ''}`} style={{ opacity: 0 }}>
               <strong>{c.name}</strong>
-              <span>{c.owned ? (count ? `${count} records` : 'records') : 'followed · play only'}</span>
+              <span>{c.owned === false ? 'followed · play only' : count ? `${count} records` : 'records'}</span>
             </div>
           );
         })}

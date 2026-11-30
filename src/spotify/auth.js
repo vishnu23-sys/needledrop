@@ -19,6 +19,7 @@ export async function login() {
 
 export function logout() {
   localStorage.removeItem(KEY);
+  localStorage.removeItem('needledrop.me');
   location.assign(REDIRECT_URI);
 }
 

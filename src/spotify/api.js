@@ -12,6 +12,14 @@ export async function api(path, { method = 'GET', body, query } = {}, attempt = 
     headers: { Authorization: `Bearer ${await getAccessToken()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 429) {
+    const info = await res.clone().json().catch(() => null);
+    if (info?.error?.reason === 'QUOTA_EXCEEDED') {
+      const err = new Error('Spotify is limiting this app right now (quota used up). Try again later.');
+      err.status = 429; err.quota = true;
+      throw err;
+    }
+  }
   if (res.status === 429 && attempt < 3) {
     await sleep((Number(res.headers.get('Retry-After')) || 1) * 1000);
     return api(path, { method, body, query }, attempt + 1);

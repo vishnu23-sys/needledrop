@@ -4,6 +4,7 @@ import { api, spotify } from './spotify/api.js';
 import { controls } from './spotify/player.js';
 import { demoLibrary } from './demo.js';
 import { isPlayable, sameTrack } from './lib/format.js';
+import { ownership } from './lib/ownership.js';
 
 const isDemo = () => useStore.getState().demo;
 
@@ -16,7 +17,7 @@ export async function loadCrates() {
   return [liked, ...pls.filter(Boolean).map((p) => ({
     ...p,
     // Spotify only lists tracks for playlists you own or collaborate on (Feb 2026 rules).
-    owned: p.owner?.id === me?.id || p.collaborative,
+    owned: ownership(p, me),
   }))];
 }
 
@@ -25,7 +26,13 @@ const cache = new Map();
 export async function loadRecords(crate) {
   if (crate.tracks) return crate.tracks;
   if (cache.has(crate.id)) return cache.get(crate.id);
-  const tracks = crate.liked ? await spotify.liked(500) : crate.owned ? await spotify.playlistTracks(crate.id) : [];
+  let tracks = [];
+  if (crate.liked) tracks = await spotify.liked(500);
+  else if (crate.owned) tracks = await spotify.playlistTracks(crate.id);
+  else if (crate.owned == null) {
+    // We don't know who you are (Spotify wouldn't say): try it, and a 403 means it's someone else's.
+    try { tracks = await spotify.playlistTracks(crate.id); crate.owned = true; } catch (e) { if (e.status !== 403) throw e; crate.owned = false; }
+  }
   cache.set(crate.id, tracks);
   return tracks;
 }

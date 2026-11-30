@@ -102,14 +102,14 @@ export default function Shelf() {
     if (e.key === 'Enter' && sel) go('crate', { playlist: sel });
   };
 
-  const owned = crates?.filter((c) => c.owned).length ?? 0;
+  const owned = crates?.filter((c) => c.owned !== false).length ?? 0;
 
   return (
     <div className="shelf" onKeyDown={onKey}>
       <section className="sh-list">
         <header className="sh-head">
           <p className="eyebrow">All crates</p>
-          <p className="sh-sum">{crates ? `${crates.length} crates · ${owned} yours, ${crates.length - owned} followed` : 'Stacking your crates…'}</p>
+          <p className="sh-sum">{!crates ? 'Stacking your crates…' : crates.some((c) => c.owned == null) ? `${crates.length} crates` : `${crates.length} crates · ${owned} yours, ${crates.length - owned} followed`}</p>
           <input className="sh-filter" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter crates…" aria-label="Filter crates" />
         </header>
         <ul className="sh-crates">
@@ -120,7 +120,7 @@ export default function Shelf() {
                 onClick={() => setSel(c)} onDoubleClick={() => go('crate', { playlist: c })}>
                 <Cover crate={c} className="sh-cover" />
                 <span className="sh-name">{c.name}</span>
-                <span className="sh-count">{c.owned ? (spotify.countOf(c) || '') : 'followed'}</span>
+                <span className="sh-count">{c.owned === false ? 'followed' : (spotify.countOf(c) || '')}</span>
               </button>
             </li>
           ))}
