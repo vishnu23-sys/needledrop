@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useStore, currentTrack } from '../store.js';
 import { usePalette } from '../hooks/usePalette.js';
 import Transport from './Transport.jsx';
@@ -9,6 +10,8 @@ import Queue from './Queue.jsx';
 import Search from './Search.jsx';
 import Stats from './Stats.jsx';
 import Tunnel from './Tunnel.jsx';
+import LiquidField from './LiquidField.jsx';
+import BuildLog, { shouldBuild } from './BuildLog.jsx';
 
 const VIEWS = [
   ['room', 'Record room'],
@@ -27,6 +30,7 @@ export default function Shell() {
   };
   const track = useStore(currentTrack);
   usePalette(track?.album?.images?.at(-1)?.url);
+  const [building, setBuilding] = useState(shouldBuild);
   useGlobalKeys();
 
   return (
@@ -41,6 +45,7 @@ export default function Shell() {
         <span className="me">{demo ? 'Demo mode' : me?.display_name}</span>
       </header>
       {playerError && <div className="banner">{playerError}</div>}
+      <LiquidField />
       {/* Each view opens like a shutter from wherever you clicked (clip-path reveal). */}
       <main key={view} className="stage reveal" data-view={view}
         style={{ '--ox': origin ? `${origin[0]}px` : '50%', '--oy': origin ? `${origin[1] - 60}px` : '0px' }}>
@@ -49,6 +54,7 @@ export default function Shell() {
       <Transport />
       <Toasts />
       <Tunnel />
+      {building && <BuildLog onDone={() => setBuilding(false)} />}
     </div>
   );
 }

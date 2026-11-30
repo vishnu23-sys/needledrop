@@ -127,13 +127,9 @@ input[type=range] { accent-color: var(--c1); }
   .login-record { animation: none; }
 }
 
-/* Colour field behind everything, from the cover */
-.stage { background:
-  radial-gradient(60% 70% at 20% 30%, color-mix(in srgb, var(--c1) 22%, transparent), transparent 70%),
-  radial-gradient(50% 60% at 85% 75%, color-mix(in srgb, var(--c3) 30%, transparent), transparent 70%),
-  var(--bg);
-  transition: background 1.2s;
-}
+/* Colour field behind every view (LiquidField canvas) */
+.field { grid-row: 3; grid-column: 1; width: 100%; height: 100%; filter: blur(18px) saturate(1.15); transform: scale(1.08); z-index: 0; }
+.stage { grid-column: 1; z-index: 1; }
 
 /* Record room */
 .room { position: absolute; inset: 0; touch-action: none; }
@@ -296,3 +292,15 @@ a.s-name:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   .stage.reveal, .stage.reveal::after { animation: none; }
 }
+
+/* First-login build log */
+.build { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(10,8,7,0.92); backdrop-filter: blur(10px); }
+.build { transition: opacity .7s ease, transform .7s ease; }
+.build.leaving { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.build-box { width: min(560px, 90vw); }
+.build-lines { list-style: none; padding: 0; margin: 18px 0 22px; font: 14px/1.9 var(--mono); color: var(--ink-2); min-height: 11em; }
+.build-lines li.ok { color: var(--ink); }
+.build-mark { display: inline-block; width: 1.6em; color: var(--ink-3); }
+.build-lines li.ok .build-mark { color: var(--c1); }
+.build-bar { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.build-bar span { display: block; height: 100%; background: var(--c1); transition: width .5s cubic-bezier(.2,.9,.3,1); }
