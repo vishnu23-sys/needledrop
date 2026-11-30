@@ -9,7 +9,7 @@ import { CanvasRenderer } from 'echarts/renderers';
 import { useStore } from '../store.js';
 import { spotify } from '../spotify/api.js';
 import { demoStats } from '../demo.js';
-import { decades, genreMix, hourHistogram, peakPhrase } from '../lib/stats.js';
+import { artistMix, decades, genreMix, hourHistogram, peakPhrase } from '../lib/stats.js';
 import { artistsOf } from '../lib/format.js';
 import { pickImage } from '../three/covers.js';
 import { playTrack } from '../library.js';
@@ -114,7 +114,9 @@ export default function Stats() {
   }, [data]);
 
   const hist = hourHistogram(recent);
-  const mix = data ? genreMix(data.artists) : [];
+  const genres = data ? genreMix(data.artists) : [];
+  const byGenre = genres.length > 0; // Spotify no longer sends genres to most apps; fall back to artists
+  const mix = byGenre ? genres : data ? artistMix(data.tracks) : [];
   const dec = data ? decades(data.tracks) : {};
 
   return (
@@ -139,8 +141,8 @@ export default function Stats() {
         </div>
         {mix.length > 0 && (
           <div className="st-card">
-            <h3>Your genre mix</h3>
-            <p className="st-sub">From your top artists, weighted by rank</p>
+            <h3>{byGenre ? 'Your genre mix' : 'Who fills your top songs'}</h3>
+            <p className="st-sub">{byGenre ? 'From your top artists, weighted by rank' : 'Your top 20 songs, weighted by rank'}</p>
             <Chart className="st-chart" option={genreOption(mix, palette)} />
           </div>
         )}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hourHistogram, genreMix, decades, peakPhrase } from '../src/lib/stats.js';
+import { hourHistogram, genreMix, artistMix, decades, peakPhrase } from '../src/lib/stats.js';
 
 describe('listening stats', () => {
   it('counts plays per hour in a given time zone', () => {
@@ -31,5 +31,20 @@ describe('listening stats', () => {
     const h = new Array(24).fill(0); h[23] = 5; h[9] = 2;
     expect(peakPhrase(h)).toBe('You listen most late at night, around 23:00');
     expect(peakPhrase(new Array(24).fill(0))).toBe('Not enough plays yet');
+  });
+
+  it('weights each artist on your top songs by rank, sharing credit on features', () => {
+    const t = (...names) => ({ artists: names.map((name) => ({ name })) });
+    const mix = artistMix([t('Drake'), t('Drake', 'Don Toliver'), t('keshi')], 5);
+    expect(mix[0].name).toBe('Drake');
+    expect(mix.map((m) => m.name).sort()).toEqual(['Don Toliver', 'Drake', 'keshi']);
+    expect(mix.find((m) => m.name === 'Don Toliver').value).toBeLessThan(mix.find((m) => m.name === 'keshi').value + 1);
+  });
+
+  it('folds artists beyond the top n into "other"', () => {
+    const tracks = ['A', 'B', 'C', 'D'].map((name) => ({ artists: [{ name }] }));
+    const mix = artistMix(tracks, 2);
+    expect(mix.map((m) => m.name)).toEqual(['A', 'B', 'other']);
+    expect(artistMix(undefined)).toEqual([]);
   });
 });

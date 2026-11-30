@@ -13,10 +13,23 @@ export function hourHistogram(items, tz = undefined) {
 
 /** Genre weights from top artists: higher-ranked artists count more. Top `n`, rest folded into "other". */
 export function genreMix(artists, n = 7) {
+  return weightedMix(artists, (a) => (a?.genres ?? []).map((g) => [g, 1]), n);
+}
+
+/** Who fills your top songs, weighted by rank; a song's credit is shared among its artists.
+ * (Spotify stopped sending artist genres to apps like this in 2026, so this replaces the genre mix.) */
+export function artistMix(tracks, n = 7) {
+  return weightedMix(tracks, (t) => {
+    const names = (t?.artists ?? []).map((a) => a.name);
+    return names.map((name) => [name, 1 / names.length]);
+  }, n);
+}
+
+function weightedMix(list, parts, n) {
   const w = new Map();
-  (artists ?? []).forEach((a, rank) => {
+  (list ?? []).forEach((x, rank) => {
     const weight = 1 / (1 + rank * 0.15);
-    for (const g of a?.genres ?? []) w.set(g, (w.get(g) ?? 0) + weight);
+    for (const [key, share] of parts(x)) w.set(key, (w.get(key) ?? 0) + weight * share);
   });
   const sorted = [...w.entries()].sort((a, b) => b[1] - a[1]);
   const top = sorted.slice(0, n).map(([name, value]) => ({ name, value: Math.round(value * 100) / 100 }));

@@ -8,6 +8,7 @@ export const useStore = create((set, get) => ({
   me: null,
   deviceId: null,
   playerError: null,
+  remote: null, // { id, name } of the Spotify app we're driving when this browser can't play
   sdk: null,                  // Spotify.Player instance
   state: null,                // last SDK player state
   stateAt: 0,                 // performance.now() when `state` arrived

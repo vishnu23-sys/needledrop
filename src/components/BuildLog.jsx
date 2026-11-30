@@ -50,8 +50,9 @@ export default function BuildLog({ onDone }) {
         const top = s.demo ? { items: [{ name: 'Paper Moons' }] } : await spotify.top('artists', 'short_term').catch(() => null);
         if (top?.items?.[0]) await line(`Filing ${top.items[0].name} at the front, where you keep reaching…`, 0.72);
         await line('Sweeping the floor. Hanging the lights…', 0.86);
-        for (let i = 0; i < 30 && live && !useStore.getState().deviceId; i++) await sleep(200);
-        await line(useStore.getState().deviceId ? 'Turntable connected. Dropping the needle.' : 'Turntable still warming up. Come in anyway.', 1);
+        for (let i = 0; i < 30 && live && !useStore.getState().deviceId && !useStore.getState().remote; i++) await sleep(200);
+        const st = useStore.getState();
+        await line(st.deviceId ? 'Turntable connected. Dropping the needle.' : st.remote ? 'This browser can’t play, so I’ll drive your Spotify app instead.' : 'Turntable still warming up. Come in anyway.', 1);
         await sleep(500);
       } catch (e) {
         await line(`Something jammed (${e.message}). Opening the shop anyway.`, 1);

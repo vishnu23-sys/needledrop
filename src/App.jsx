@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useStore } from './store.js';
 import { CLIENT_ID, initAuth } from './spotify/auth.js';
 import { spotify } from './spotify/api.js';
-import { startPlayer } from './spotify/player.js';
+import { startPlayer, startRemote } from './spotify/player.js';
 import Setup from './components/Setup.jsx';
 import Login from './components/Login.jsx';
 import Shell from './components/Shell.jsx';
@@ -29,7 +29,7 @@ export default function App() {
       .then(async (inside) => {
         if (!inside) return set({ auth: 'out' });
         set({ auth: 'in', me: await spotify.me() });
-        startPlayer().catch((e) => set({ playerError: e.message }));
+        startPlayer().catch(() => startRemote());
       })
       .catch((e) => set({ auth: 'error', authError: e.message }));
   }, [set]);

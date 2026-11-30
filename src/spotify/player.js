@@ -2,6 +2,7 @@
 import { getAccessToken } from './auth.js';
 import { spotify } from './api.js';
 import { useStore } from '../store.js';
+import { pickDevice, toSdkState } from './remote.js';
 
 let loading = null;
 function loadSdk() {
@@ -24,9 +25,10 @@ export async function startPlayer() {
     volume: useStore.getState().volume,
   });
   const fail = (msg) => ({ message }) => set({ playerError: msg || message });
-  player.addListener('initialization_error', fail('This browser can’t play Spotify here (it needs DRM support).'));
+  // This browser can't play (no DRM, or not allowed): drive the Spotify app on another device instead.
+  player.addListener('initialization_error', () => startRemote());
+  player.addListener('account_error', () => startRemote());
   player.addListener('authentication_error', fail('Spotify login expired. Log in again.'));
-  player.addListener('account_error', fail('Playing in the browser needs Spotify Premium.'));
   player.addListener('playback_error', ({ message }) => useStore.getState().toast(`Playback hiccup: ${message}`));
   player.addListener('ready', ({ device_id }) => set({ deviceId: device_id, playerError: null }));
   player.addListener('not_ready', () => set({ deviceId: null }));
@@ -39,23 +41,65 @@ export async function startPlayer() {
 /** Browsers block audio until a click; call this from the first click. */
 export const unlockAudio = () => useStore.getState().sdk?.activateElement?.();
 
-// Controls. Each one makes sure playback is on this tab first.
+// Remote mode: poll what the other device is playing and keep the store in the SDK's state shape.
+let polling = null, lastTrack = null, nextTracks = [];
+export function startRemote() {
+  const { set } = useStore.getState();
+  set({ remote: { name: null }, deviceId: null, playerError: null });
+  if (!polling) { poll(); polling = setInterval(poll, 2000); }
+}
+async function poll() {
+  try {
+    const p = await spotify.state();
+    if (p?.item && p.item.id !== lastTrack) {
+      lastTrack = p.item.id;
+      nextTracks = (await spotify.queue().catch(() => null))?.queue ?? [];
+    }
+    useStore.getState().set({
+      state: toSdkState(p, nextTracks), stateAt: performance.now(),
+      remote: { id: p?.device?.id ?? null, name: p?.device?.name ?? null },
+    });
+  } catch { /* a missed poll is fine; the next one catches up */ }
+}
+const soon = () => setTimeout(poll, 350);
+const isRemote = () => !useStore.getState().deviceId && !!useStore.getState().remote;
+
+// Controls. Each one makes sure there's a device to play on first: this tab, or in remote mode
+// whichever Spotify app is already playing (or the first one open).
 async function ensureHere() {
-  const { deviceId, state } = useStore.getState();
-  if (!deviceId) throw new Error('Player not ready yet');
-  if (!state) await spotify.transfer(deviceId, false);
-  return deviceId;
+  const { deviceId, state, remote } = useStore.getState();
+  if (deviceId) {
+    if (!state) await spotify.transfer(deviceId, false);
+    return deviceId;
+  }
+  if (!remote) throw new Error('Player not ready yet');
+  if (remote.id) return remote.id;
+  const d = pickDevice((await spotify.devices())?.devices);
+  if (!d) throw new Error('Open Spotify on your phone or computer, then try again. This browser can’t play Spotify itself.');
+  return d.id;
 }
 
+const remoteDo = (fn) => async (...args) => {
+  try { await fn(...args); } catch (e) { useStore.getState().toast(e.message); }
+  soon();
+};
+
 export const controls = {
-  toggle: () => useStore.getState().sdk?.togglePlay(),
-  next: () => useStore.getState().sdk?.nextTrack(),
-  prev: () => useStore.getState().sdk?.previousTrack(),
-  seek: (ms) => useStore.getState().sdk?.seek(Math.max(0, Math.round(ms))),
+  toggle: () => (isRemote()
+    ? remoteDo(async () => (useStore.getState().state?.paused === false ? spotify.pause(await ensureHere()) : spotify.resume(await ensureHere())))()
+    : useStore.getState().sdk?.togglePlay()),
+  next: () => (isRemote() ? remoteDo(async () => spotify.next(await ensureHere()))() : useStore.getState().sdk?.nextTrack()),
+  prev: () => (isRemote() ? remoteDo(async () => spotify.previous(await ensureHere()))() : useStore.getState().sdk?.previousTrack()),
+  seek: (ms) => {
+    const at = Math.max(0, Math.round(ms));
+    return isRemote() ? remoteDo(async () => spotify.seek(at, await ensureHere()))() : useStore.getState().sdk?.seek(at);
+  },
   volume: (v) => {
     localStorage.setItem('needledrop.volume', String(v));
     useStore.getState().set({ volume: v });
-    return useStore.getState().sdk?.setVolume(v);
+    return isRemote()
+      ? remoteDo(async () => spotify.volume(Math.round(v * 100), await ensureHere()))()
+      : useStore.getState().sdk?.setVolume(v);
   },
   /** Play a playlist/album (optionally from a track uri) or a list of track uris. */
   play: async ({ context, uris, offset } = {}) => {
@@ -63,8 +107,9 @@ export const controls = {
     const id = await ensureHere();
     const body = context ? { context_uri: context, ...(offset ? { offset: { uri: offset } } : {}) } : uris ? { uris } : undefined;
     await spotify.play(body, id);
+    if (isRemote()) soon();
   },
-  queue: async (uri) => spotify.addToQueue(uri, await ensureHere()),
-  shuffle: (on) => spotify.shuffle(on),
-  repeat: (mode) => spotify.repeat(mode),
+  queue: async (uri) => { await spotify.addToQueue(uri, await ensureHere()); if (isRemote()) { lastTrack = null; soon(); } },
+  shuffle: async (on) => { await spotify.shuffle(on); if (isRemote()) soon(); },
+  repeat: async (mode) => { await spotify.repeat(mode); if (isRemote()) soon(); },
 };

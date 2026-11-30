@@ -22,7 +22,7 @@ const VIEWS = [
 ];
 
 export default function Shell() {
-  const { view, go, me, playerError, demo, origin, set } = useStore();
+  const { view, go, me, playerError, remote, deviceId, demo, origin, set } = useStore();
   const switchTo = (id, e) => {
     const r = e.currentTarget.getBoundingClientRect();
     set({ origin: [r.left + r.width / 2, r.bottom] });
@@ -44,7 +44,12 @@ export default function Shell() {
         </nav>
         <span className="me">{demo ? 'Demo mode' : me?.display_name}</span>
       </header>
-      {playerError && <div className="banner">{playerError}</div>}
+      {playerError ? <div className="banner">{playerError}</div> : remote && !deviceId && !demo && (
+        <div className="banner">
+          This browser can’t play Spotify itself, so Needledrop is remote-controlling {remote.name ? <b>{remote.name}</b> : 'your Spotify app'}.
+          {!remote.name && ' Open Spotify on your phone or computer.'} For sound right here, open Needledrop in Chrome or Edge.
+        </div>
+      )}
       <LiquidField />
       {/* Each view opens like a shutter from wherever you clicked (clip-path reveal). */}
       <main key={view} className="stage reveal" data-view={view}

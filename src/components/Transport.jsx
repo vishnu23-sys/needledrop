@@ -43,7 +43,7 @@ export default function Transport() {
     }
   }
 
-  const ready = !!s.deviceId;
+  const ready = !!s.deviceId || !!s.remote;
   return (
     <footer className="transport">
       <div className="t-track">

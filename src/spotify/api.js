@@ -61,6 +61,13 @@ export const spotify = {
   transfer: (deviceId, play = false) => api('/me/player', { method: 'PUT', body: { device_ids: [deviceId], play } }),
   play: (body, deviceId) => api('/me/player/play', { method: 'PUT', body, query: { device_id: deviceId } }),
   addToQueue: (uri, deviceId) => api('/me/player/queue', { method: 'POST', query: { uri, device_id: deviceId } }),
+  // Remote control of another device (used when this browser can't play).
+  pause: (deviceId) => api('/me/player/pause', { method: 'PUT', query: { device_id: deviceId } }),
+  resume: (deviceId) => api('/me/player/play', { method: 'PUT', query: { device_id: deviceId } }),
+  next: (deviceId) => api('/me/player/next', { method: 'POST', query: { device_id: deviceId } }),
+  previous: (deviceId) => api('/me/player/previous', { method: 'POST', query: { device_id: deviceId } }),
+  seek: (ms, deviceId) => api('/me/player/seek', { method: 'PUT', query: { position_ms: ms, device_id: deviceId } }),
+  volume: (pct, deviceId) => api('/me/player/volume', { method: 'PUT', query: { volume_percent: pct, device_id: deviceId } }),
   shuffle: (on) => api('/me/player/shuffle', { method: 'PUT', query: { state: on } }),
   repeat: (mode) => api('/me/player/repeat', { method: 'PUT', query: { state: mode } }),
 };
