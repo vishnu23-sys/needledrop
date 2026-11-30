@@ -24,4 +24,10 @@ describe('hover scrub', () => {
     s.reset();
     expect(s.feed(10)).toBe(0);
   });
+
+  it('ignores mostly sideways movement, so heading for the buttons does not flip records', () => {
+    const s = createScrub(26);
+    expect(s.feed(40, 120)).toBe(0); // diagonal-ish, mostly sideways
+    expect(s.feed(30, 5)).toBe(1); // mostly up/down still counts
+  });
 });

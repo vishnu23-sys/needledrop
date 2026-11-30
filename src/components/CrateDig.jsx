@@ -106,22 +106,28 @@ export default function CrateDig() {
   useEffect(() => {
     const node = el.current;
     if (!node || !records) return;
-    const onWheel = (e) => { e.preventDefault(); flick.push(e.deltaY * 0.018); };
+    // Scroll: one record per wheel notch (trackpads add up to the same), no runaway momentum.
+    const wheel = createScrub(90);
+    const onWheel = (e) => {
+      e.preventDefault();
+      const n = wheel.feed(e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY);
+      if (n) flick.jumpTo((flick.target ?? Math.round(flick.pos)) + Math.sign(n) * Math.min(Math.abs(n), 3));
+    };
     let lastY = null, lastT = 0;
     const down = (e) => { if (e.target.closest('button, a, .dig-card')) return; lastY = e.clientY; lastT = performance.now(); flick.grab(); };
     // Hover to flip: moving the mouse up and down over the crate walks through the records,
     // no click or scroll needed (down = forward, like the wheel).
-    const scrub = createScrub(26);
-    let hoverY = null;
+    const scrub = createScrub(48);
+    let hoverY = null, hoverX = null;
     const overCrate = (e) => node.contains(e.target) && !e.target.closest('button, a, .dig-card, .dig-top');
     const move = (e) => {
       if (lastY == null) {
         if (e.pointerType === 'touch' || e.buttons || !overCrate(e)) { hoverY = null; scrub.reset(); return; }
         if (hoverY != null) {
-          const n = scrub.feed(e.clientY - hoverY);
-          if (n) flick.jumpTo((flick.target ?? Math.round(flick.pos)) + n);
+          const n = scrub.feed(e.clientY - hoverY, e.clientX - hoverX);
+          if (n) flick.jumpTo((flick.target ?? Math.round(flick.pos)) + Math.sign(n));
         }
-        hoverY = e.clientY;
+        hoverY = e.clientY; hoverX = e.clientX;
         return;
       }
       const now = performance.now();
