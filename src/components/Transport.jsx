@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, positionNow, currentTrack } from '../store.js';
 import { controls } from '../spotify/player.js';
-import { spotify } from '../spotify/api.js';
+import { checkSaved, setSaved } from '../library.js';
 import { mmss, artistsOf, openUrl } from '../lib/format.js';
 
 function useTicker(on) {
@@ -28,16 +28,14 @@ export default function Transport() {
 
   // Know whether the current track is in your library.
   useEffect(() => {
-    if (!track || track.uri in useStore.getState().saved) return;
-    spotify.isSaved([track.uri]).then(([v]) => s.set({ saved: { ...useStore.getState().saved, [track.uri]: v } })).catch(() => {});
+    if (track) checkSaved(track).catch(() => {});
   }, [track?.uri]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function toggleLike() {
     if (!track) return;
     const next = !liked;
-    s.set({ saved: { ...s.saved, [track.uri]: next } });
     try {
-      await (next ? spotify.save([track.uri]) : spotify.unsave([track.uri]));
+      await setSaved(track, next);
       s.toast(next ? 'Added to Liked Songs' : 'Removed from Liked Songs');
     } catch (e) {
       s.set({ saved: { ...useStore.getState().saved, [track.uri]: !next } });

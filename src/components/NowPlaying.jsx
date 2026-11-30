@@ -1,0 +1,238 @@
+// Now playing: the sleeve shows the cover untouched; our own record slides out and spins.
+// Click the sleeve (or press F) to flip it over. Tap T to the beat to lock the pulse to the song.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import gsap from 'gsap';
+import { useStore, positionNow, currentTrack } from '../store.js';
+import { controls } from '../spotify/player.js';
+import { beatPulse, tapsToTempo } from '../lib/tempo.js';
+import { artistsOf, openUrl } from '../lib/format.js';
+import { DEFAULT_PALETTE } from '../hooks/usePalette.js';
+import { grooveTexture, labelTexture, loadCover, sleeveBackTexture } from '../three/textures.js';
+import { toHex } from '../lib/palette.js';
+
+const SIZE = 3;            // sleeve width/height
+const R = 1.42;            // record radius
+const RPM33 = (33.333 / 60) * Math.PI * 2;
+const SLEEVE_X = -0.875; // sleeve centre; the whole assembly is centred on 0
+const tmp = new THREE.Vector3();
+
+function radialTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+function sheenTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  const grad = g.createConicGradient(-0.6, 256, 256);
+  for (const [k, a] of [[0, 0], [0.08, 0.22], [0.16, 0], [0.5, 0], [0.58, 0.16], [0.66, 0], [1, 0]]) grad.addColorStop(k, `rgba(255,245,230,${a})`);
+  g.fillStyle = grad;
+  g.beginPath(); g.arc(256, 256, 256, 0, Math.PI * 2); g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function useDisposable(make, deps) {
+  const value = useMemo(make, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => value?.dispose?.(), [value]);
+  return value;
+}
+
+function Turntable({ track, palette, flipped, onFlip }) {
+  const group = useRef(), pivot = useRef(), disc = useRef(), spinner = useRef(), halo = useRef(), haloMat = useRef();
+  const [cover, setCover] = useState(null);
+  const coverUrl = track?.album?.images?.[0]?.url;
+  const labelA = useDisposable(() => (track ? labelTexture(track, palette, 'A') : null), [track?.id, palette]);
+  const labelB = useDisposable(() => (track ? labelTexture(track, palette, 'B') : null), [track?.id, palette]);
+  const back = useDisposable(() => (track ? sleeveBackTexture(track, palette) : null), [track?.id, palette]);
+  const groove = useMemo(grooveTexture, []);
+  const glow = useMemo(radialTex, []);
+  const sheen = useMemo(sheenTex, []);
+  const motion = useRef({ slide: 0, v: 0, swap: 0 });
+
+  useEffect(() => {
+    let live = true;
+    loadCover(coverUrl).then((t) => { if (live) setCover((old) => { old?.dispose(); return t; }); });
+    return () => { live = false; };
+  }, [coverUrl]);
+
+  // New track: tuck the record back in, then let it slide out again.
+  useEffect(() => {
+    if (!track) return;
+    gsap.fromTo(motion.current, { swap: 1 }, { swap: 0, duration: 0.9, ease: 'power3.out' });
+  }, [track?.id]);
+
+  // Flip the whole sleeve (record inside) with a little overshoot.
+  useEffect(() => {
+    if (pivot.current) gsap.to(pivot.current.rotation, { y: flipped ? Math.PI : 0, duration: 1, ease: 'back.out(1.4)' });
+  }, [flipped]);
+
+  useFrame((st, dt) => {
+    const s = useStore.getState();
+    const playing = !!s.state && !s.state.paused;
+    const m = motion.current;
+    const k = (rate) => 1 - Math.exp(-dt * rate);
+    m.slide += ((playing ? 1 : 0.4) - m.slide) * k(2.5);
+    m.v += ((playing ? RPM33 : 0) - m.v) * k(playing ? 1.2 : 2.2);
+    const out = m.slide * (1 - m.swap);
+    disc.current.position.x = SLEEVE_X + out * 1.75;
+    spinner.current.rotation.z -= m.v * dt;
+
+    const t = currentTrack(s);
+    const pulse = playing ? beatPulse(t ? s.tempo[t.id] : null, positionNow(s)) : 0;
+    disc.current.getWorldPosition(tmp);
+    group.current.worldToLocal(tmp);
+    halo.current.position.x = tmp.x;
+    halo.current.scale.setScalar(R * 2.9 + pulse * 0.5);
+    haloMat.current.opacity = 0.18 + pulse * 0.55;
+    disc.current.scale.setScalar(1 + pulse * 0.012);
+
+    // Tilt toward the pointer.
+    group.current.rotation.y += (st.pointer.x * 0.22 - group.current.rotation.y) * k(4);
+    group.current.rotation.x += (-st.pointer.y * 0.12 - group.current.rotation.x) * k(4);
+  });
+
+  const paper = '#e9e0d0';
+  const flip = { onClick: (e) => { e.stopPropagation(); onFlip(); }, onPointerOver: () => (document.body.style.cursor = 'pointer'), onPointerOut: () => (document.body.style.cursor = '') };
+  const GAP = 0.022; // half the sleeve's thickness; the record sits in the middle
+  return (
+    <group ref={group}>
+      <mesh ref={halo} position={[0.9, 0, -0.35]}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial ref={haloMat} map={glow} color={toHex(palette[0])} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+      </mesh>
+
+      <group ref={pivot}>
+        {/* The record, between the two panels. Side A faces the cover, side B the back. */}
+        <group ref={disc} position={[SLEEVE_X, 0, 0]}>
+          <group ref={spinner}>
+            <mesh>
+              <circleGeometry args={[R, 128]} />
+              <meshStandardMaterial map={groove} roughness={0.35} metalness={0.2} side={THREE.DoubleSide} />
+            </mesh>
+            {labelA && (
+              <mesh position={[0, 0, 0.002]}>
+                <circleGeometry args={[R * 0.36, 96]} />
+                <meshStandardMaterial map={labelA} roughness={0.8} />
+              </mesh>
+            )}
+            {labelB && (
+              <mesh position={[0, 0, -0.002]} rotation={[0, Math.PI, 0]}>
+                <circleGeometry args={[R * 0.36, 96]} />
+                <meshStandardMaterial map={labelB} roughness={0.8} />
+              </mesh>
+            )}
+          </group>
+          {[1, -1].map((side) => (
+            <mesh key={side} position={[0, 0, side * 0.004]} rotation={[0, side < 0 ? Math.PI : 0, 0]}>
+              <circleGeometry args={[R, 128]} />
+              <meshBasicMaterial map={sheen} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Sleeve: front panel (cover, untouched), back panel, and three closed edges. The right edge is open. */}
+        <mesh position={[SLEEVE_X, 0, GAP]} {...flip}>
+          <planeGeometry args={[SIZE, SIZE]} />
+          <meshStandardMaterial map={cover} color={cover ? '#ffffff' : toHex(palette[2])} roughness={0.55} />
+        </mesh>
+        <mesh position={[SLEEVE_X, 0, -GAP]} rotation={[0, Math.PI, 0]} {...flip}>
+          <planeGeometry args={[SIZE, SIZE]} />
+          <meshStandardMaterial map={back} color="#ffffff" roughness={0.9} />
+        </mesh>
+        <mesh position={[SLEEVE_X - SIZE / 2, 0, 0]}>
+          <boxGeometry args={[0.012, SIZE, GAP * 2]} />
+          <meshStandardMaterial color={paper} />
+        </mesh>
+        {[1, -1].map((y) => (
+          <mesh key={y} position={[SLEEVE_X, (y * SIZE) / 2, 0]}>
+            <boxGeometry args={[SIZE, 0.012, GAP * 2]} />
+            <meshStandardMaterial color={paper} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+
+export default function NowPlaying() {
+  const s = useStore();
+  const track = currentTrack(s);
+  const palette = s.palette ?? DEFAULT_PALETTE;
+  const [flipped, setFlipped] = useState(false);
+  const taps = useRef([]);
+  const tempo = track ? s.tempo[track.id] : null;
+
+  useEffect(() => { taps.current = []; }, [track?.id]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'f' || e.key === 'F') setFlipped((f) => !f);
+      if ((e.key === 't' || e.key === 'T') && track) {
+        taps.current = [...taps.current, positionNow()].slice(-16);
+        const tt = tapsToTempo(taps.current);
+        if (tt) useStore.getState().setTempo(track.id, tt);
+        const el = document.querySelector('.tap');
+        el?.classList.remove('hit'); void el?.offsetWidth; el?.classList.add('hit');
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [track]);
+
+  if (!track) {
+    return (
+      <div className="np-empty">
+        <p>Nothing on the turntable yet.</p>
+        <button className="cta" onClick={() => s.go('room')}>Go dig through your crates</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="np">
+      <Canvas className="np-canvas" camera={{ position: [0, 0, 7], fov: 35 }} dpr={[1, 2]} gl={{ antialias: true }} onCreated={(st) => { if (import.meta.env.DEV) window.__np = st; }}>
+        <ambientLight intensity={0.55} />
+        <directionalLight position={[-3, 4, 6]} intensity={2.2} color="#fff1dc" />
+        <directionalLight position={[4, -2, 3]} intensity={0.9} color={toHex(palette[1])} />
+        <Turntable track={track} palette={palette} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
+      </Canvas>
+      <div className="np-info">
+        <a className="np-title" href={openUrl(track.uri)} target="_blank" rel="noreferrer">{track.name}</a>
+        <p className="np-artist">{artistsOf(track)}</p>
+        <div className="np-actions">
+          <button onClick={() => setFlipped((f) => !f)}>{flipped ? 'Show the cover' : 'Flip the sleeve'} <kbd>F</kbd></button>
+          <span className="tap">{tempo ? `${Math.round(tempo.bpm)} BPM · tap again to adjust` : 'Tap along to the beat'} <kbd>T</kbd></span>
+          <a href={openUrl(track.album?.uri)} target="_blank" rel="noreferrer">Open in Spotify ↗</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function useGlobalKeys() {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (isTyping(e) || e.repeat) return;
+      if (e.code === 'Space') { e.preventDefault(); controls.toggle(); }
+      if (e.key === 'ArrowRight' && e.shiftKey) controls.next();
+      if (e.key === 'ArrowLeft' && e.shiftKey) controls.prev();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+}

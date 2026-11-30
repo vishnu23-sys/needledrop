@@ -2,7 +2,8 @@
 import { create } from 'zustand';
 
 export const useStore = create((set, get) => ({
-  auth: 'checking',           // checking | out | in | error
+  auth: 'checking',
+  demo: false,           // checking | out | in | error
   authError: null,
   me: null,
   deviceId: null,

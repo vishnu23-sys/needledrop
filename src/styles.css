@@ -81,7 +81,10 @@ code { font-family: var(--mono); font-size: 0.9em; background: rgba(255,255,255,
 .topbar nav button.on, .topbar nav button:hover { color: var(--ink); background: rgba(255,255,255,0.07); }
 .me { color: var(--ink-3); font-size: 13px; }
 .banner { padding: 10px 22px; background: rgba(184,69,47,0.25); border-bottom: 1px solid rgba(184,69,47,0.5); font-size: 14px; }
-.stage { position: relative; overflow: hidden; }
+.topbar { grid-row: 1; }
+.banner { grid-row: 2; }
+.stage { grid-row: 3; position: relative; overflow: hidden; min-height: 0; }
+.transport { grid-row: 4; }
 .placeholder { display: grid; place-items: center; height: 100%; margin: 0; color: var(--ink-3); font-family: var(--mono); }
 
 /* Transport bar */
@@ -123,3 +126,33 @@ input[type=range] { accent-color: var(--c1); }
 @media (prefers-reduced-motion: reduce) {
   .login-record { animation: none; }
 }
+
+/* Colour field behind everything, from the cover */
+.stage { background:
+  radial-gradient(60% 70% at 20% 30%, color-mix(in srgb, var(--c1) 22%, transparent), transparent 70%),
+  radial-gradient(50% 60% at 85% 75%, color-mix(in srgb, var(--c3) 30%, transparent), transparent 70%),
+  var(--bg);
+  transition: background 1.2s;
+}
+
+/* Temporary crate list */
+.crate-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 18px; padding: 28px; overflow: auto; height: 100%; align-content: start; }
+.crate-list button { background: none; border: 0; text-align: left; display: flex; flex-direction: column; gap: 8px; color: var(--ink-2); }
+.crate-list img, .crate-list .ph { width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; background: #222; }
+
+/* Now playing */
+.np { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto; }
+.np-canvas { min-height: 0; }
+.np-info { text-align: center; padding: 0 24px 22px; }
+.np-title { font: 300 clamp(28px, 4vw, 46px)/1.1 var(--display); text-decoration: none; }
+.np-title:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+.np-artist { color: var(--ink-2); margin: 6px 0 14px; }
+.np-actions { display: flex; gap: 18px; justify-content: center; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.np-actions button { background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; }
+.np-actions a { text-decoration: none; }
+.np-actions a:hover { color: var(--ink); }
+kbd { font: 11px var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin-left: 4px; color: var(--ink-3); }
+.tap { padding: 7px 12px; border-radius: 999px; transition: background .3s; }
+.tap.hit { animation: tap-hit .25s ease-out; }
+@keyframes tap-hit { from { background: color-mix(in srgb, var(--c1) 45%, transparent); } }
+.np-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ink-2); }
