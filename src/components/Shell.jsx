@@ -9,12 +9,14 @@ import CrateDig from './CrateDig.jsx';
 import Queue from './Queue.jsx';
 import Search from './Search.jsx';
 import Stats from './Stats.jsx';
+import Shelf from './Shelf.jsx';
 import Tunnel from './Tunnel.jsx';
 import LiquidField from './LiquidField.jsx';
 import BuildLog, { shouldBuild } from './BuildLog.jsx';
 
 const VIEWS = [
   ['room', 'Record room'],
+  ['shelf', 'All crates'],
   ['now', 'Now playing'],
   ['queue', 'Queue'],
   ['search', 'Search'],
@@ -54,7 +56,7 @@ export default function Shell() {
       {/* Each view opens like a shutter from wherever you clicked (clip-path reveal). */}
       <main key={view} className="stage reveal" data-view={view}
         style={{ '--ox': origin ? `${origin[0]}px` : '50%', '--oy': origin ? `${origin[1] - 60}px` : '0px' }}>
-        {view === 'now' ? <NowPlaying /> : view === 'room' ? <RecordRoom /> : view === 'crate' ? <CrateDig /> : view === 'queue' ? <Queue /> : view === 'search' ? <Search /> : view === 'stats' ? <Stats /> : <p className="placeholder">{VIEWS.find((v) => v[0] === view)?.[1]} is coming next.</p>}
+        {view === 'now' ? <NowPlaying /> : view === 'room' ? <RecordRoom /> : view === 'crate' ? <CrateDig /> : view === 'queue' ? <Queue /> : view === 'search' ? <Search /> : view === 'stats' ? <Stats /> : view === 'shelf' ? <Shelf /> : <p className="placeholder">{VIEWS.find((v) => v[0] === view)?.[1]} is coming next.</p>}
       </main>
       <Transport />
       <Toasts />

@@ -9,6 +9,8 @@ import { spotify } from '../spotify/api.js';
 import { pickImage, printedSleeve, useCover, woodTexture } from '../three/covers.js';
 import { mulberry32 } from '../lib/random.js';
 import MapMaterial from '../three/MapMaterial.jsx';
+import { useRecords } from '../hooks/useRecords.js';
+import { artistsOf } from '../lib/format.js';
 
 const ROW = 2.3;        // distance between rows of crates
 const SIDE_X = 1.6;     // how far crates sit from the middle of the aisle
@@ -151,6 +153,31 @@ function Floor({ length }) {
   );
 }
 
+/** Hover a crate: a card with the first few records inside, without opening it. */
+function RoomPeek({ crate, side }) {
+  const { tracks, loading } = useRecords(crate, 180);
+  if (!crate) return null;
+  const all = Math.max(spotify.countOf(crate), tracks?.length ?? 0);
+  const few = tracks?.slice(0, 6) ?? [];
+  return (
+    <div className={`room-peek ${side < 0 ? 'right' : ''}`} key={crate.id}>
+      <p className="eyebrow">Inside</p>
+      <strong>{crate.name}</strong>
+      {loading && <p className="rp-note">Flipping through…</p>}
+      {tracks && tracks.length === 0 && <p className="rp-note">{crate.owned ? 'Empty crate.' : 'Sealed: Spotify only lists playlists you own. Click to play it anyway.'}</p>}
+      <ol>
+        {few.map((t, i) => (
+          <li key={`${t.id}-${i}`}>
+            <img src={t.album?.images?.at(-1)?.url} alt="" />
+            <span><b>{t.name}</b><i>{artistsOf(t)}</i></span>
+          </li>
+        ))}
+      </ol>
+      {all > few.length && few.length > 0 && <p className="rp-note">+ {(all - few.length).toLocaleString('en')} more · click to dig</p>}
+    </div>
+  );
+}
+
 export default function RecordRoom() {
   const [crates, setCrates] = useState(null);
   const { go, toast } = useStore();
@@ -219,6 +246,7 @@ export default function RecordRoom() {
           );
         })}
       </div>
+      <RoomPeek crate={hovered != null ? crates?.[hovered] : null} side={hovered != null ? crateLayout(hovered).side : 1} />
       <div className="room-hud">
         <p className="eyebrow">Your record room</p>
         <p className="room-hint">{crates ? `${crates.length} crates · scroll to walk the aisle · click a crate to dig` : 'Stacking your crates…'}</p>

@@ -1,6 +1,6 @@
 // What the views use to get crates and play them, whether we're on Spotify or in demo mode.
 import { useStore } from './store.js';
-import { spotify } from './spotify/api.js';
+import { api, spotify } from './spotify/api.js';
 import { controls } from './spotify/player.js';
 import { demoLibrary } from './demo.js';
 
@@ -10,8 +10,8 @@ const isDemo = () => useStore.getState().demo;
 export async function loadCrates() {
   if (isDemo()) return demoLibrary();
   const me = useStore.getState().me;
-  const pls = await spotify.playlists();
-  const liked = { id: 'liked', uri: null, name: 'Liked Songs', owned: true, images: [], items: { total: null }, liked: true };
+  const [pls, likedPage] = await Promise.all([spotify.playlists(), api('/me/tracks', { query: { limit: 1 } }).catch(() => null)]);
+  const liked = { id: 'liked', uri: null, name: 'Liked Songs', owned: true, images: [], items: { total: likedPage?.total ?? null }, liked: true };
   return [liked, ...pls.filter(Boolean).map((p) => ({
     ...p,
     // Spotify only lists tracks for playlists you own or collaborate on (Feb 2026 rules).
