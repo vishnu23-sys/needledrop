@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore, positionNow, currentTrack } from '../store.js';
+import { controls } from '../spotify/player.js';
+import { spotify } from '../spotify/api.js';
+import { mmss, artistsOf, openUrl } from '../lib/format.js';
+
+function useTicker(on) {
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let raf;
+    const loop = () => { force((n) => n + 1); raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [on]);
+}
+
+export default function Transport() {
+  const s = useStore();
+  const track = currentTrack(s);
+  const paused = s.state?.paused ?? true;
+  useTicker(!paused);
+  const dur = s.state?.duration ?? 0;
+  const pos = positionNow(s);
+  const [scrub, setScrub] = useState(null);
+  const liked = track ? s.saved[track.uri] : false;
+  const seekRef = useRef(null);
+
+  // Know whether the current track is in your library.
+  useEffect(() => {
+    if (!track || track.uri in useStore.getState().saved) return;
+    spotify.isSaved([track.uri]).then(([v]) => s.set({ saved: { ...useStore.getState().saved, [track.uri]: v } })).catch(() => {});
+  }, [track?.uri]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function toggleLike() {
+    if (!track) return;
+    const next = !liked;
+    s.set({ saved: { ...s.saved, [track.uri]: next } });
+    try {
+      await (next ? spotify.save([track.uri]) : spotify.unsave([track.uri]));
+      s.toast(next ? 'Added to Liked Songs' : 'Removed from Liked Songs');
+    } catch (e) {
+      s.set({ saved: { ...useStore.getState().saved, [track.uri]: !next } });
+      s.toast(`Couldn’t update Liked Songs: ${e.message}`);
+    }
+  }
+
+  const ready = !!s.deviceId;
+  return (
+    <footer className="transport">
+      <div className="t-track">
+        {track ? (
+          <>
+            <a href={openUrl(track.album?.uri)} target="_blank" rel="noreferrer" className="t-art">
+              <img src={track.album?.images?.at(-1)?.url} alt={track.album?.name} />
+            </a>
+            <div className="t-meta">
+              <a href={openUrl(track.uri)} target="_blank" rel="noreferrer" className="t-title">{track.name}</a>
+              <span className="t-artist">{artistsOf(track)}</span>
+            </div>
+            <button className={`icon like ${liked ? 'on' : ''}`} onClick={toggleLike} aria-label={liked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}>♥</button>
+          </>
+        ) : (
+          <span className="t-idle">{ready ? 'Pick a crate and drop the needle.' : 'Connecting the turntable…'}</span>
+        )}
+      </div>
+      <div className="t-controls">
+        <div className="t-buttons">
+          <button className="icon" onClick={controls.prev} disabled={!track} aria-label="Previous">⏮</button>
+          <button className="icon play" onClick={controls.toggle} disabled={!track} aria-label={paused ? 'Play' : 'Pause'}>{paused ? '▶' : '❚❚'}</button>
+          <button className="icon" onClick={controls.next} disabled={!track} aria-label="Next">⏭</button>
+        </div>
+        <div className="t-seek">
+          <span>{mmss(scrub ?? pos)}</span>
+          <input ref={seekRef} type="range" min="0" max={dur || 1} value={scrub ?? pos} disabled={!track}
+            onChange={(e) => setScrub(Number(e.target.value))}
+            onPointerUp={() => { if (scrub != null) { controls.seek(scrub); setScrub(null); } }}
+            onKeyUp={() => { if (scrub != null) { controls.seek(scrub); setScrub(null); } }}
+            aria-label="Seek" />
+          <span>{mmss(dur)}</span>
+        </div>
+      </div>
+      <div className="t-right">
+        <input type="range" min="0" max="1" step="0.01" value={s.volume} onChange={(e) => controls.volume(Number(e.target.value))} aria-label="Volume" />
+        <a className="powered" href="https://open.spotify.com" target="_blank" rel="noreferrer">Powered by Spotify</a>
+      </div>
+    </footer>
+  );
+}
