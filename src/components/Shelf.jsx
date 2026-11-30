@@ -28,8 +28,8 @@ function Peek({ crate }) {
 
   const play = (start) => playCrate(crate, tracks ?? [], start).then(() => go('now')).catch((e) => toast(e.message));
   const all = spotify.countOf(crate);
-  const count = tracks?.length ?? all;
-  const partial = tracks && all > tracks.length; // Liked Songs loads the first 500
+  const count = tracks?.length || all;
+  const partial = tracks?.length > 0 && all > tracks.length; // Liked Songs loads the first 500
   const total = tracks?.reduce((s, t) => s + (t.duration_ms ?? 0), 0) ?? 0;
 
   return (
