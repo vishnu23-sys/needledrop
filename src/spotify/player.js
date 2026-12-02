@@ -64,7 +64,11 @@ let polling = null, lastTrack = null, nextTracks = [];
 export function startRemote() {
   const { set } = useStore.getState();
   set({ remote: { name: null }, deviceId: null, playerError: null });
-  if (!polling) { poll(); polling = setInterval(poll, 2000); }
+  if (!polling) {
+    poll();
+    polling = setInterval(() => { if (!document.hidden) poll(); }, 2500); // hidden tab: no requests
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  }
 }
 async function poll() {
   try {

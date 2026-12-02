@@ -93,9 +93,10 @@ function LabelProjector({ count, labels, walk }) {
       const { position, row } = crateLayout(i);
       const ahead = row - walk.current.pos;
       anchor.set(position[0] * 0.92, 1.38, position[2] + 0.1).project(camera);
-      const visible = anchor.z < 1 && ahead > -0.6 && ahead < 2.6;
-      el.style.opacity = visible ? String(Math.max(0, Math.min(1, 1.3 - Math.abs(ahead) * 0.45))) : '0';
-      el.style.transform = `translate(-50%, -100%) translate(${((anchor.x + 1) / 2) * size.width}px, ${((1 - anchor.y) / 2) * size.height}px)`;
+      const visible = anchor.z < 1 && ahead > -0.6 && ahead < 1.7; // just this row and the next
+      const far = Math.min(1, Math.max(0, ahead));
+      el.style.opacity = visible ? String(Math.max(0, Math.min(1, 1.15 - Math.abs(ahead) * 0.6))) : '0';
+      el.style.transform = `translate(-50%, -100%) translate(${((anchor.x + 1) / 2) * size.width}px, ${((1 - anchor.y) / 2) * size.height}px) scale(${1 - far * 0.3})`;
     }
   });
   return null;
