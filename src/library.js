@@ -5,6 +5,7 @@ import { controls } from './spotify/player.js';
 import { demoLibrary } from './demo.js';
 import { isPlayable, sameTrack } from './lib/format.js';
 import { ownership } from './lib/ownership.js';
+import { shuffled } from './lib/shuffle.js';
 
 const isDemo = () => useStore.getState().demo;
 
@@ -92,4 +93,53 @@ export async function checkSaved(track) {
   if (track.uri in s.saved) return;
   const v = s.demo ? false : (await spotify.isSaved([track.uri]))[0];
   s.set({ saved: { ...useStore.getState().saved, [track.uri]: v } });
+}
+
+/** Shuffle play a crate: a random record first, then Spotify's shuffle for the rest.
+ * Liked Songs has no playlist address, so we shuffle it ourselves (a random 100 of everything). */
+export async function shuffleCrate(crate, tracks = []) {
+  const s = useStore.getState();
+  s.fire('tunnel');
+  const pool = tracks.filter(isPlayable);
+  if (s.demo) {
+    if (!pool.length) throw new Error('Nothing in this crate to shuffle.');
+    s.sdk.load(shuffled(pool), 0, crate.uri);
+    return s.sdk.setShuffle(true);
+  }
+  if (crate.uri) {
+    const first = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+    await controls.shuffle(true).catch(() => {}); // fails if nothing is active yet; set again below
+    await controls.play({ context: crate.uri, ...(first ? { offset: first.uri } : {}) });
+    await controls.shuffle(true).catch(() => {});
+    if (first) confirmStart(first);
+    return;
+  }
+  if (!pool.length) throw new Error('Nothing in this crate to shuffle.');
+  const order = shuffled(pool).slice(0, 100);
+  await controls.play({ uris: order.map((t) => t.uri), offset: 0 });
+  await controls.shuffle(true).catch(() => {});
+  confirmStart(order[0]);
+}
+
+/** The shuffle switch (player bar and the S key). Turning it on warps through the tunnel. */
+export async function toggleShuffle() {
+  const s = useStore.getState();
+  if (!s.state) return;
+  const on = !s.state.shuffle;
+  if (on) s.fire('tunnel');
+  try {
+    if (s.demo) s.sdk.setShuffle(on); else await controls.shuffle(on);
+    s.toast(on ? 'Shuffle on' : 'Shuffle off');
+  } catch (e) { s.toast(e.message); }
+}
+
+/** Repeat: off → the whole crate → this song (player bar and the R key). */
+export async function cycleRepeat() {
+  const s = useStore.getState();
+  if (!s.state) return;
+  const next = ((s.state.repeat_mode ?? 0) + 1) % 3;
+  try {
+    if (s.demo) s.sdk.setRepeat(next); else await controls.repeat(['off', 'context', 'track'][next]);
+    s.toast(['Repeat off', 'Repeating this crate', 'Repeating this song'][next]);
+  } catch (e) { s.toast(e.message); }
 }

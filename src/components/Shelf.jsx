@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.js';
 import { spotify } from '../spotify/api.js';
-import { loadCrates, playCrate } from '../library.js';
+import { loadCrates, playCrate, shuffleCrate } from '../library.js';
 import { useRecords } from '../hooks/useRecords.js';
 import { artistsOf, isPlayable, mmss, openUrl } from '../lib/format.js';
 import { pickImage } from '../three/covers.js';
@@ -44,6 +44,8 @@ function Peek({ crate }) {
           </p>
           <div className="sh-peek-actions">
             <button className="cta" onClick={() => play(0, { exact: false })} disabled={!crate.uri && !tracks?.length}>Play crate</button>
+            <button className="ghost" disabled={!crate.uri && !tracks?.length}
+              onClick={() => shuffleCrate(crate, tracks ?? []).then(() => go('now')).catch((e) => toast(`Couldn’t shuffle: ${e.message}`))}>⤨ Shuffle</button>
             <button className="ghost" onClick={() => go('crate', { playlist: crate })}>Dig in</button>
           </div>
         </div>

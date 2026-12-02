@@ -20,6 +20,8 @@ export const useStore = create((set, get) => ({
   fx: null,                   // one-off effects: { type: 'tunnel', id }
   origin: null,               // where the last view switch was clicked, for the shutter reveal
   tempo: JSON.parse(localStorage.getItem('needledrop.tempo') || '{}'), // track id -> bpm (tap tempo)
+  help: false,                // keyboard shortcuts overlay (?)
+  sleep: null,                // sleep timer: { mode: 'time', at } or { mode: 'track' }
 
   set: (p) => set(p),
   fire: (type) => set({ fx: { type, id: Date.now() + Math.random() } }),

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { useStore, positionNow, currentTrack } from '../store.js';
 import { controls } from '../spotify/player.js';
+import { cycleRepeat, toggleShuffle } from '../library.js';
 import { beatPulse, tapsToTempo } from '../lib/tempo.js';
 import { artistsOf, openUrl } from '../lib/format.js';
 import { DEFAULT_PALETTE } from '../hooks/usePalette.js';
@@ -20,6 +21,21 @@ const RPM33 = (33.333 / 60) * Math.PI * 2;
 const SLEEVE_X = -0.875; // sleeve centre; the whole assembly is centred on 0
 const tmp = new THREE.Vector3();
 const BURST = 5000; // particles when a record shatters on skip
+
+// Tonearm: pivots up and to the right of the record. Angles (radians, in the record's plane) put the
+// stylus on the outer grooves at the start of a song and near the label at the end.
+const ARM_PIVOT = [2.55, 1.25];
+const ARM_LEN = 2.0;
+const RECORD_OUT_X = SLEEVE_X + 1.75; // record centre when it's fully out of the sleeve
+function armAngleFor(radius) {
+  const dx = RECORD_OUT_X - ARM_PIVOT[0], dy = -ARM_PIVOT[1];
+  const d = Math.hypot(dx, dy);
+  const cos = (d * d + ARM_LEN * ARM_LEN - radius * radius) / (2 * d * ARM_LEN);
+  return Math.atan2(dy, dx) + Math.acos(Math.min(1, Math.max(-1, cos)));
+}
+const ARM_START = armAngleFor(R * 0.95);
+const ARM_END = armAngleFor(R * 0.42);
+const ARM_REST = -1.39; // parked beside the record
 
 function radialTex() {
   const c = document.createElement('canvas');
@@ -63,6 +79,10 @@ function Turntable({ track, palette, flipped, onFlip }) {
   const glow = useMemo(radialTex, []);
   const sheen = useMemo(sheenTex, []);
   const motion = useRef({ slide: 0, v: 0, swap: 0 });
+  const arm = useRef(), armShadow = useRef(), armShadowMat = useRef();
+  const armState = useRef({ angle: ARM_REST, lift: 1 });
+  const flippedNow = useRef(flipped);
+  flippedNow.current = flipped;
 
   useEffect(() => {
     let live = true;
@@ -144,6 +164,22 @@ function Turntable({ track, palette, flipped, onFlip }) {
       burstRef.current.visible = true;
     } else if (burstRef.current.visible) burstRef.current.visible = false;
 
+    // Tonearm: lift, swing over, lower onto the grooves, then creep inward as the song plays.
+    const dur = s.state?.duration || 0;
+    const progress = dur ? Math.min(1, Math.max(0, positionNow(s) / dur)) : 0;
+    const onRecord = playing && !flippedNow.current && out > 0.85;
+    const target = onRecord ? ARM_START + (ARM_END - ARM_START) * progress : ARM_REST;
+    const a = armState.current;
+    const far = Math.abs(target - a.angle) > 0.03;
+    const wantLift = !onRecord || far ? 1 : 0;
+    a.lift += (wantLift - a.lift) * k(wantLift ? 7 : 3.2);
+    if (a.lift > 0.8 || !far) a.angle += (target - a.angle) * k(a.lift > 0.8 ? 3.2 : 10);
+    arm.current.rotation.z = a.angle;
+    arm.current.position.z = 0.07 + a.lift * 0.24;
+    armShadow.current.rotation.z = a.angle;
+    armShadow.current.position.set(ARM_PIVOT[0] + a.lift * 0.14, ARM_PIVOT[1] - a.lift * 0.2, 0.03);
+    armShadowMat.current.opacity = 0.42 - a.lift * 0.22;
+
     // Tilt toward the pointer.
     group.current.rotation.y += (st.pointer.x * 0.22 - group.current.rotation.y) * k(4);
     group.current.rotation.x += (-st.pointer.y * 0.12 - group.current.rotation.x) * k(4);
@@ -158,6 +194,42 @@ function Turntable({ track, palette, flipped, onFlip }) {
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial ref={haloMat} map={glow} color={toHex(palette[0])} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
       </mesh>
+
+      {/* Tonearm: base, then the arm itself (tube, counterweight, headshell) and its soft shadow. */}
+      <mesh position={[ARM_PIVOT[0], ARM_PIVOT[1], 0.03]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.27, 0.29, 0.06, 48]} />
+        <meshStandardMaterial color="#2a2522" metalness={0.6} roughness={0.38} />
+      </mesh>
+      <group ref={armShadow}>
+        <mesh position={[ARM_LEN * 0.46, 0, 0]}>
+          <planeGeometry args={[ARM_LEN * 1.12, 0.09]} />
+          <meshBasicMaterial ref={armShadowMat} color="#000" transparent opacity={0.3} depthWrite={false} />
+        </mesh>
+      </group>
+      <group ref={arm} position={[ARM_PIVOT[0], ARM_PIVOT[1], 0.3]} rotation={[0, 0, ARM_REST]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.12, 0.12, 0.16, 32]} />
+          <meshStandardMaterial color="#cfc8bd" metalness={0.9} roughness={0.25} />
+        </mesh>
+        <mesh position={[ARM_LEN * 0.45, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.024, 0.024, ARM_LEN * 0.9, 16]} />
+          <meshStandardMaterial color="#e2ddd4" metalness={0.92} roughness={0.22} />
+        </mesh>
+        <mesh position={[-0.33, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.1, 0.1, 0.24, 32]} />
+          <meshStandardMaterial color="#3a3431" metalness={0.75} roughness={0.3} />
+        </mesh>
+        <group position={[ARM_LEN - 0.04, 0, 0]} rotation={[0, 0, 0.38]}>
+          <mesh>
+            <boxGeometry args={[0.3, 0.11, 0.035]} />
+            <meshStandardMaterial color="#1d1a18" metalness={0.4} roughness={0.5} />
+          </mesh>
+          <mesh position={[0.06, 0, -0.03]}>
+            <boxGeometry args={[0.1, 0.07, 0.05]} />
+            <meshStandardMaterial color={toHex(palette[0])} metalness={0.3} roughness={0.45} />
+          </mesh>
+        </group>
+      </group>
 
       <group ref={pivot}>
         <points ref={burstRef} geometry={burst.geo} visible={false} frustumCulled={false}>
@@ -282,6 +354,11 @@ export function useGlobalKeys() {
       if (e.code === 'Space') { e.preventDefault(); controls.toggle(); }
       if (e.key === 'ArrowRight' && e.shiftKey) controls.next();
       if (e.key === 'ArrowLeft' && e.shiftKey) controls.prev();
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // leave Ctrl+R (reload) and friends alone
+      if (e.key === 's' || e.key === 'S') toggleShuffle();
+      if (e.key === 'r' || e.key === 'R') cycleRepeat();
+      if (e.key === '?') { const st = useStore.getState(); st.set({ help: !st.help }); }
+      if (e.key === 'Escape' && useStore.getState().help) useStore.getState().set({ help: false });
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, positionNow, currentTrack } from '../store.js';
 import { controls } from '../spotify/player.js';
-import { checkSaved, setSaved } from '../library.js';
+import { checkSaved, cycleRepeat, setSaved, toggleShuffle } from '../library.js';
 import { mmss, artistsOf, openUrl } from '../lib/format.js';
+import { sleepLevel, sleepRemaining } from '../lib/sleep.js';
 
 function useTicker(on) {
   const [, force] = useState(0);
@@ -13,6 +14,68 @@ function useTicker(on) {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [on]);
+}
+
+const SLEEP_CHOICES = [['15 minutes', 15], ['30 minutes', 30], ['45 minutes', 45], ['1 hour', 60]];
+
+/** Sleep timer: lift the needle after a while (or at the end of this song), fading out first. */
+function SleepTimer({ hasTrack }) {
+  const sleep = useStore((s) => s.sleep);
+  const set = useStore((s) => s.set);
+  const [open, setOpen] = useState(false);
+  const [, tick] = useState(0);
+  const box = useRef();
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    addEventListener('pointerdown', close);
+    return () => removeEventListener('pointerdown', close);
+  }, [open]);
+
+  // Count down, fade the last few seconds, then pause and put the volume back.
+  useEffect(() => {
+    if (!sleep) return undefined;
+    let faded = false;
+    const id = setInterval(() => {
+      tick((n) => n + 1);
+      const s = useStore.getState();
+      const left = sleepRemaining(s.sleep, Date.now(), positionNow(s), s.state?.duration ?? 0);
+      if (left == null) return;
+      const level = sleepLevel(left);
+      if (level < 1 && s.state && !s.state.paused) { controls.level(s.volume * level); faded = true; }
+      if (left <= 0) {
+        clearInterval(id);
+        Promise.resolve(controls.pause()).finally(() => setTimeout(() => controls.level(useStore.getState().volume), 900));
+        faded = false;
+        s.set({ sleep: null });
+        s.toast('The needle lifted. Sleep well ☾');
+      }
+    }, 300);
+    return () => { clearInterval(id); if (faded) controls.level(useStore.getState().volume); };
+  }, [sleep]);
+
+  const s = useStore.getState();
+  const left = sleepRemaining(sleep, Date.now(), positionNow(s), s.state?.duration ?? 0);
+  const pick = (timer, text) => { set({ sleep: timer }); setOpen(false); useStore.getState().toast(text); };
+  return (
+    <div className="sleep" ref={box}>
+      <button className={`sleep-btn ${sleep ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
+        title="Sleep timer" aria-label={sleep ? `Sleep timer: ${mmss(left ?? 0)} left` : 'Sleep timer'}>
+        ☾{sleep && left != null && <span>{mmss(left)}</span>}
+      </button>
+      {open && (
+        <div className="sleep-menu" role="menu">
+          <p className="eyebrow">Lift the needle in…</p>
+          {SLEEP_CHOICES.map(([label, min]) => (
+            <button key={min} role="menuitem" onClick={() => pick({ mode: 'time', at: Date.now() + min * 60000 }, `Sleep timer: ${label}`)}>{label}</button>
+          ))}
+          <button role="menuitem" disabled={!hasTrack} onClick={() => pick({ mode: 'track' }, 'Stopping at the end of this song')}>End of this song</button>
+          {sleep && <button role="menuitem" className="off" onClick={() => pick(null, 'Sleep timer off')}>Turn off</button>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function Transport() {
@@ -77,12 +140,12 @@ export default function Transport() {
       <div className="t-controls">
         <div className="t-buttons">
           <button className={`icon small ${s.state?.shuffle ? 'on' : ''}`} disabled={!track} aria-label="Shuffle" aria-pressed={!!s.state?.shuffle}
-            onClick={() => { const on = !s.state?.shuffle; if (on) s.fire('tunnel'); (s.demo ? Promise.resolve(s.sdk.setShuffle(on)) : controls.shuffle(on)).catch((e) => s.toast(e.message)); }}>⤨</button>
+            onClick={toggleShuffle} title="Shuffle (S)">⤨</button>
           <button className="icon" onClick={controls.prev} disabled={!track} aria-label="Previous">⏮</button>
           <button className="icon play" onClick={controls.toggle} disabled={!track} aria-label={paused ? 'Play' : 'Pause'}>{paused ? '▶' : '❚❚'}</button>
           <button className="icon" onClick={controls.next} disabled={!track} aria-label="Next">⏭</button>
           <button className={`icon small ${s.state?.repeat_mode ? 'on' : ''}`} disabled={!track} aria-label={['Repeat off', 'Repeat crate', 'Repeat this song'][s.state?.repeat_mode ?? 0]}
-            onClick={() => { const next = ((s.state?.repeat_mode ?? 0) + 1) % 3; (s.demo ? Promise.resolve(s.sdk.setRepeat(next)) : controls.repeat(['off', 'context', 'track'][next])).catch((e) => s.toast(e.message)); }}>
+            onClick={cycleRepeat} title="Repeat (R)">
             {s.state?.repeat_mode === 2 ? '⟲¹' : '⟲'}
           </button>
         </div>
@@ -96,6 +159,7 @@ export default function Transport() {
         </div>
       </div>
       <div className="t-right">
+        <SleepTimer hasTrack={!!track} />
         <input type="range" min="0" max="1" step="0.01" value={s.volume} onChange={(e) => controls.volume(Number(e.target.value))} aria-label="Volume" />
         <a className="powered" href="https://open.spotify.com" target="_blank" rel="noreferrer">Powered by Spotify</a>
       </div>

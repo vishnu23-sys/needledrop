@@ -14,6 +14,7 @@ import Shelf from './Shelf.jsx';
 import Tunnel from './Tunnel.jsx';
 import LiquidField from './LiquidField.jsx';
 import BuildLog, { shouldBuild } from './BuildLog.jsx';
+import Shortcuts from './Shortcuts.jsx';
 
 const VIEWS = [
   ['room', 'Record room'],
@@ -43,6 +44,7 @@ function AccountMenu({ me, demo }) {
       </button>
       {open && (
         <div className="me-menu" role="menu">
+          <button role="menuitem" onClick={() => { setOpen(false); useStore.getState().set({ help: true }); }}>Keyboard shortcuts <kbd>?</kbd></button>
           {demo ? (
             <button role="menuitem" onClick={() => location.assign(location.pathname)}>Leave demo</button>
           ) : (
@@ -95,6 +97,7 @@ export default function Shell() {
       <Transport />
       <Toasts />
       <Tunnel />
+      <Shortcuts />
       {building && <BuildLog onDone={() => setBuilding(false)} />}
     </div>
   );

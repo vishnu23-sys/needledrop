@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useStore } from '../store.js';
-import { loadRecords, playCrate, queueTrack, setSaved, checkSaved } from '../library.js';
+import { loadRecords, playCrate, queueTrack, setSaved, checkSaved, shuffleCrate } from '../library.js';
 import { createFlick } from '../lib/flick.js';
 import { createScrub } from '../lib/scrub.js';
 import { artistsOf, isPlayable, mmss, openUrl } from '../lib/format.js';
@@ -94,6 +94,8 @@ export default function CrateDig() {
 
   const track = records?.[current];
   useEffect(() => { if (track) checkSaved(track).catch(() => {}); }, [track]);
+
+  const shuffle = () => shuffleCrate(crate, records ?? []).then(() => setTimeout(() => go('now'), 500)).catch((e) => toast(`Couldn’t shuffle: ${e.message}`));
 
   const playFrom = async (i, opts) => {
     try {
@@ -187,13 +189,23 @@ export default function CrateDig() {
           <p className="eyebrow">Digging through</p>
           <h2 className="dig-name">{crate.name}</h2>
         </div>
-        {records?.length > 0 && <button className="cta small" onClick={() => playFrom(0, { exact: false })}>Play this crate</button>}
+        {records?.length > 0 && (
+          <div className="dig-play">
+            <button className="ghost" onClick={shuffle} title="Shuffle play this crate">⤨ Shuffle</button>
+            <button className="cta small" onClick={() => playFrom(0, { exact: false })}>Play this crate</button>
+          </div>
+        )}
       </div>
 
       {records && records.length === 0 && (
         <div className="dig-empty">
           <p>{crate.owned ? 'This crate is empty.' : 'Spotify only shows the songs in playlists you own or collaborate on, so this one stays sealed.'}</p>
-          {crate.uri && <button className="cta" onClick={() => playCrate(crate, [], 0).then(() => go('now')).catch((e) => toast(e.message))}>Play it anyway</button>}
+          {crate.uri && (
+            <div className="dig-play">
+              <button className="ghost" onClick={shuffle}>⤨ Shuffle it</button>
+              <button className="cta" onClick={() => playCrate(crate, [], 0).then(() => go('now')).catch((e) => toast(e.message))}>Play it anyway</button>
+            </div>
+          )}
         </div>
       )}
 

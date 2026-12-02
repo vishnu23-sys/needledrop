@@ -86,7 +86,7 @@ async function poll() {
   } catch { /* a missed poll is fine; the next one catches up */ }
 }
 const soon = () => setTimeout(poll, 350);
-let volTimer = null;
+let volTimer = null, lastLevelAt = 0;
 const isRemote = () => !useStore.getState().deviceId && !!useStore.getState().remote;
 
 // Controls. Each one makes sure there's a device to play on first: this tab, or in remote mode
@@ -126,6 +126,20 @@ export const controls = {
     if (!isRemote()) return useStore.getState().sdk?.setVolume(v);
     clearTimeout(volTimer); // dragging the slider: wait until it settles before telling Spotify
     volTimer = setTimeout(remoteDo(async () => spotify.volume(Math.round(v * 100), await ensureHere())), 200);
+  },
+  /** Pause and stay paused (the sleep timer). */
+  pause: () => {
+    const s = useStore.getState();
+    if (s.demo) { if (s.state && !s.state.paused) s.sdk.togglePlay(); return undefined; }
+    return isRemote() ? remoteDo(async () => spotify.pause(await ensureHere()))() : s.sdk?.pause();
+  },
+  /** A temporary volume for fades; your saved volume stays as it is. Remote mode: a few steps, not a flood. */
+  level: (v) => {
+    if (!isRemote()) return useStore.getState().sdk?.setVolume(v);
+    const now = performance.now();
+    if (v > 0 && now - lastLevelAt < 1500) return undefined;
+    lastLevelAt = now;
+    return remoteDo(async () => spotify.volume(Math.round(v * 100), await ensureHere()))();
   },
   /** Play a playlist/album (optionally from a track uri) or a list of track uris. */
   play: async ({ context, uris, offset } = {}) => {
