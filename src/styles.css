@@ -435,3 +435,46 @@ a.s-name:hover { text-decoration: underline; }
 .keys-row dt { display: flex; gap: 4px; flex-wrap: wrap; }
 .keys-row dd { margin: 0; color: var(--ink-2); font-size: 14px; }
 .keys kbd, .me-menu kbd { font: 11px var(--mono); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: var(--ink); }
+
+/* Now playing: the song's name in huge outlined type, drifting behind the turntable */
+.np-marquee { position: absolute; left: 0; right: 0; top: 36%; translate: 0 -50%; z-index: 0; overflow: hidden; pointer-events: none; animation: np-marquee-in 1.2s ease-out both; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+@keyframes np-marquee-in { from { opacity: 0; } }
+.np-marquee-track { display: flex; width: max-content; animation: np-marquee 90s linear infinite; }
+.np-marquee.paused .np-marquee-track { animation-play-state: paused; }
+.np-marquee span { flex: none; padding-right: 0.3em; white-space: nowrap; font: italic 300 clamp(110px, 17vw, 250px)/1 var(--display); letter-spacing: -0.03em; color: transparent; -webkit-text-stroke: 1px color-mix(in srgb, var(--c1) 45%, rgba(243,236,225,0.35)); opacity: 0.55; }
+@keyframes np-marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .np-marquee-track { animation: none; } }
+
+/* Your listening: top artists as big type with a floating photo on hover */
+.st-list { position: relative; margin: 6px 0 28px; border-top: 1px solid var(--line); }
+.st-li { position: relative; width: 100%; display: grid; grid-template-columns: 44px auto 1fr auto; align-items: center; gap: 18px; padding: 14px 6px; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); transition: opacity .3s, padding .4s cubic-bezier(.2,.8,.2,1); animation: st-li-in .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 45ms); }
+@keyframes st-li-in { from { opacity: 0; transform: translateY(14px); } }
+.st-li-n { font: 12px var(--mono); color: var(--ink-3); }
+.st-li-thumb { display: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.st-li-name { font: 300 clamp(26px, 4.2vw, 54px)/1.05 var(--display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform .45s cubic-bezier(.2,.8,.2,1), color .3s; }
+.st-li-line { height: 1px; background: var(--line); transform-origin: left; transform: scaleX(0.15); transition: transform .5s cubic-bezier(.2,.8,.2,1), background .3s; }
+.st-li-play { font: 12px var(--mono); color: var(--ink-3); opacity: 0; transition: opacity .3s; }
+.st-li.on { padding-left: 18px; }
+.st-li.on .st-li-name { transform: translateX(10px); font-style: italic; color: #fff; }
+.st-li.on .st-li-line { transform: scaleX(1); background: var(--c1); }
+.st-li.on .st-li-play { opacity: 1; color: var(--c1); }
+.st-li.dim { opacity: 0.35; }
+.st-float { position: absolute; left: 0; top: 0; width: 190px; aspect-ratio: 1; pointer-events: none; z-index: 3; opacity: 0; scale: 0.6; transition: opacity .25s, scale .35s cubic-bezier(.2,.8,.2,1); }
+.st-float.show { opacity: 1; scale: 1; }
+.st-float img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; box-shadow: 0 24px 50px rgba(0,0,0,0.55); opacity: 0; transition: opacity .25s; }
+.st-float img.on { opacity: 1; }
+@media (hover: none), (max-width: 720px) {
+  .st-float { display: none; }
+  .st-li { grid-template-columns: 30px 40px 1fr; }
+  .st-li-thumb { display: block; }
+  .st-li-line, .st-li-play { display: none; }
+}
+
+/* Your listening: top songs as a twisting ribbon of covers */
+.ribbon { position: relative; margin: 0 -24px 10px; height: clamp(280px, 34vw, 400px); cursor: grab; touch-action: pan-y; user-select: none; }
+.ribbon:active { cursor: grabbing; }
+.ribbon-canvas { position: absolute !important; inset: 0; }
+.ribbon-caption { position: absolute; left: 0; right: 0; bottom: 4px; margin: 0; text-align: center; font-size: 14px; color: var(--ink-3); pointer-events: none; transition: color .2s; }
+.ribbon-caption strong { font: 400 20px var(--display); color: var(--ink); }
+.ribbon-caption.on span { color: var(--ink-2); }
+.st-row-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

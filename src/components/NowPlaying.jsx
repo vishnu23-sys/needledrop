@@ -62,6 +62,34 @@ function sheenTex() {
   return t;
 }
 
+// Holographic shimmer: light catching the grooves throws two rainbow streaks across the record,
+// coloured by how far out each groove is. Rotated as you tilt the turntable, so it shifts like foil.
+function holoTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.globalCompositeOperation = 'lighter';
+  const RINGS = 150;
+  for (let i = 0; i < RINGS; i++) {
+    const t = i / (RINGS - 1);                 // inner grooves → outer grooves
+    const r = 256 * (0.39 + t * 0.585);
+    const hue = (190 + t * 320) % 360;
+    for (const start of [0, Math.PI]) {
+      const grad = g.createConicGradient(start, 256, 256);
+      grad.addColorStop(0, `hsla(${hue},100%,64%,0)`);
+      grad.addColorStop(0.05, `hsla(${hue},100%,64%,0.5)`);
+      grad.addColorStop(0.1, `hsla(${hue},100%,64%,0)`);
+      grad.addColorStop(1, `hsla(${hue},100%,64%,0)`);
+      g.strokeStyle = grad;
+      g.lineWidth = (256 * 0.585) / RINGS + 0.8;
+      g.beginPath(); g.arc(256, 256, r, 0, Math.PI * 2); g.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function useDisposable(make, deps) {
   const value = useMemo(make, deps); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => value?.dispose?.(), [value]);
@@ -78,6 +106,8 @@ function Turntable({ track, palette, flipped, onFlip }) {
   const groove = useMemo(grooveTexture, []);
   const glow = useMemo(radialTex, []);
   const sheen = useMemo(sheenTex, []);
+  const holo = useMemo(holoTex, []);
+  const holoA = useRef(), holoB = useRef();
   const motion = useRef({ slide: 0, v: 0, swap: 0 });
   const arm = useRef(), armShadow = useRef(), armShadowMat = useRef();
   const armState = useRef({ angle: ARM_REST, lift: 1 });
@@ -183,6 +213,15 @@ function Turntable({ track, palette, flipped, onFlip }) {
     // Tilt toward the pointer.
     group.current.rotation.y += (st.pointer.x * 0.22 - group.current.rotation.y) * k(4);
     group.current.rotation.x += (-st.pointer.y * 0.12 - group.current.rotation.x) * k(4);
+
+    // Holo streaks swing with the tilt (and a slow drift), brighter the more you tilt and on the beat.
+    const tilt = Math.hypot(group.current.rotation.x, group.current.rotation.y);
+    const swing = group.current.rotation.y * 5 - group.current.rotation.x * 4 + st.clock.elapsedTime * 0.05;
+    for (const mesh of [holoA.current, holoB.current]) {
+      if (!mesh) continue;
+      mesh.rotation.z = (mesh === holoB.current ? -swing : swing) - 0.6;
+      mesh.material.opacity = Math.min(0.75, 0.2 + tilt * 2.2 + pulse * 0.25);
+    }
   });
 
   const paper = '#e9e0d0';
@@ -261,6 +300,14 @@ function Turntable({ track, palette, flipped, onFlip }) {
               <meshBasicMaterial map={sheen} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
             </mesh>
           ))}
+          {[1, -1].map((side) => (
+            <group key={`holo${side}`} position={[0, 0, side * 0.005]} rotation={[0, side < 0 ? Math.PI : 0, 0]}>
+              <mesh ref={side > 0 ? holoA : holoB}>
+                <circleGeometry args={[R, 128]} />
+                <meshBasicMaterial map={holo} transparent opacity={0.3} depthWrite={false} blending={THREE.AdditiveBlending} />
+              </mesh>
+            </group>
+          ))}
         </group>
 
         {/* Sleeve: front panel (cover, untouched), back panel, and three closed edges. The right edge is open. */}
@@ -328,6 +375,14 @@ export default function NowPlaying() {
   return (
     <div className="np">
       <Aurora />
+      {/* The song's name, huge and outlined, drifting behind the turntable (big-type marquee). */}
+      <div className={`np-marquee ${s.state?.paused ? 'paused' : ''}`} aria-hidden="true" key={track.id}>
+        <div className="np-marquee-track">
+          {[0, 1].map((copy) => (
+            <span key={copy}>{Array.from({ length: 3 }, () => `${track.name} — ${artistsOf(track)} — `).join('')}</span>
+          ))}
+        </div>
+      </div>
       <Canvas className="np-canvas" camera={{ position: [0, 0, 7], fov: 35 }} dpr={[1, 2]} gl={{ antialias: true }} onCreated={(st) => { if (import.meta.env.DEV) window.__np = st; }}>
         <ambientLight intensity={0.55} />
         <directionalLight position={[-3, 4, 6]} intensity={2.2} color="#fff1dc" />

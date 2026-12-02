@@ -13,6 +13,7 @@ import { artistMix, decades, genreMix, hourHistogram, peakPhrase } from '../lib/
 import { artistsOf } from '../lib/format.js';
 import { pickImage } from '../three/covers.js';
 import { playTrack } from '../library.js';
+import CoverRibbon from './CoverRibbon.jsx';
 import { controls } from '../spotify/player.js';
 import { toHex } from '../lib/palette.js';
 import { DEFAULT_PALETTE } from '../hooks/usePalette.js';
@@ -78,6 +79,48 @@ function decadeOption(dec, pal) {
   };
 }
 
+/** Top artists as big type. Hover a name and their photo floats up by the cursor, tilting as you move. */
+function ArtistList({ artists, onPlay }) {
+  const [hover, setHover] = useState(null);
+  const card = useRef();
+  const pos = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
+  useEffect(() => {
+    let raf;
+    const loop = () => {
+      const p = pos.current;
+      p.x += (p.tx - p.x) * 0.16;
+      p.y += (p.ty - p.y) * 0.16;
+      const tilt = Math.max(-14, Math.min(14, (p.tx - p.x) * 0.12));
+      if (card.current) card.current.style.transform = `translate(${p.x}px, ${p.y}px) translate(34px, -50%) rotate(${tilt}deg)`;
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const move = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pos.current.tx = e.clientX - r.left;
+    pos.current.ty = e.clientY - r.top;
+  };
+  return (
+    <div className="st-list" onPointerMove={move} onPointerLeave={() => setHover(null)}>
+      {artists.map((a, i) => (
+        <button key={a.id} className={`st-li ${hover === i ? 'on' : ''} ${hover != null && hover !== i ? 'dim' : ''}`} style={{ '--i': i }}
+          onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => onPlay(a)}>
+          <span className="st-li-n">{String(i + 1).padStart(2, '0')}</span>
+          <img className="st-li-thumb" src={pickImage(a.images)} alt="" loading="lazy" />
+          <span className="st-li-name">{a.name}</span>
+          <span className="st-li-line" />
+          <span className="st-li-play">Play ↗</span>
+        </button>
+      ))}
+      <div className={`st-float ${hover != null ? 'show' : ''}`} ref={card} aria-hidden="true">
+        {artists.map((a, i) => <img key={a.id} src={pickImage(a.images)} className={hover === i ? 'on' : ''} alt="" />)}
+      </div>
+    </div>
+  );
+}
+
 export default function Stats() {
   const { demo, toast, go } = useStore();
   const palette = useStore((s) => s.palette) ?? DEFAULT_PALETTE;
@@ -113,6 +156,8 @@ export default function Stats() {
     animate(grid.current.querySelectorAll('.st-cover'), { opacity: [0, 1], scale: [0.85, 1], delay: stagger(30), duration: 600, ease: 'outBack' });
   }, [data]);
 
+  // The 3D cover ribbon on roomy screens; the plain grid on phones or with reduced motion.
+  const ribbonOk = matchMedia('(min-width: 721px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hist = hourHistogram(recent);
   const genres = data ? genreMix(data.artists) : [];
   const byGenre = genres.length > 0; // Spotify no longer sends genres to most apps; fall back to artists
@@ -157,17 +202,15 @@ export default function Stats() {
 
       <section ref={grid}>
         <h3 className="st-h">Top artists</h3>
-        <div className="st-row">
-          {data?.artists?.slice(0, 10).map((a, i) => (
-            <button key={a.id} className="st-cover round" onClick={() => (demo ? toast('Demo artists can’t be played') : controls.play({ context: a.uri }).then(() => go('now')).catch((e) => toast(e.message)))}>
-              <img src={pickImage(a.images)} alt="" loading="lazy" />
-              <span className="st-rank">{i + 1}</span>
-              <span className="st-name">{a.name}</span>
-            </button>
-          ))}
-        </div>
+        {data?.artists?.length > 0 && (
+          <ArtistList artists={data.artists.slice(0, 10)}
+            onPlay={(a) => (demo ? toast('Demo artists can’t be played') : controls.play({ context: a.uri }).then(() => go('now')).catch((e) => toast(e.message)))} />
+        )}
         <h3 className="st-h">Top songs</h3>
-        <div className="st-row">
+        {data?.tracks?.length > 2 && ribbonOk && (
+          <CoverRibbon tracks={data.tracks.slice(0, 20)} onPick={(t) => playTrack(t).then(() => go('now')).catch((e) => toast(e.message))} />
+        )}
+        <div className={`st-row ${ribbonOk ? 'st-row-hidden' : ''}`}>
           {data?.tracks?.slice(0, 10).map((t, i) => (
             <button key={t.id} className="st-cover" onClick={() => playTrack(t).then(() => go('now')).catch((e) => toast(e.message))}>
               <img src={pickImage(t.album?.images)} alt="" loading="lazy" />
