@@ -32,7 +32,7 @@ export async function startPlayer() {
   player.addListener('playback_error', ({ message }) => useStore.getState().toast(`Playback hiccup: ${message}`));
   player.addListener('ready', ({ device_id }) => set({ deviceId: device_id, playerError: null }));
   player.addListener('not_ready', () => set({ deviceId: null }));
-  player.addListener('player_state_changed', (state) => { if (state && !staleAfterSeek(state)) set({ state, stateAt: performance.now() }); });
+  player.addListener('player_state_changed', (state) => { if (state && !staleAfterSeek(state)) set({ state: withPinned(state), stateAt: performance.now() }); });
   set({ sdk: player });
   await player.connect();
   return player;
@@ -59,6 +59,26 @@ function optimisticSeek(ms) {
   if (state) set({ state: { ...state, position: ms }, stateAt: performance.now() });
 }
 
+// Shuffle/repeat changes we just made: shown at once and kept over older reports for a few seconds.
+const REPEAT_MODES = ['off', 'context', 'track'];
+let pinned = null;
+function pin(fields) {
+  const { state, set } = useStore.getState();
+  const before = state ? Object.fromEntries(Object.keys(fields).map((k) => [k, state[k]])) : null;
+  pinned = { fields, until: performance.now() + 4000 };
+  if (state) set({ state: { ...state, ...fields } });
+  return () => {
+    pinned = null;
+    const now = useStore.getState().state;
+    if (now && before) set({ state: { ...now, ...before } });
+  };
+}
+function withPinned(state) {
+  if (!state || !pinned) return state;
+  if (performance.now() > pinned.until) { pinned = null; return state; }
+  return { ...state, ...pinned.fields };
+}
+
 // Remote mode: poll what the other device is playing and keep the store in the SDK's state shape.
 let polling = null, lastTrack = null, nextTracks = [];
 export function startRemote() {
@@ -80,7 +100,7 @@ async function poll() {
     const next = toSdkState(p, nextTracks);
     if (next && staleAfterSeek(next)) return;
     useStore.getState().set({
-      state: next, stateAt: performance.now(),
+      state: withPinned(next), stateAt: performance.now(),
       remote: { id: p?.device?.id ?? null, name: p?.device?.name ?? null },
     });
   } catch { /* a missed poll is fine; the next one catches up */ }
@@ -152,6 +172,16 @@ export const controls = {
     if (isRemote()) soon();
   },
   queue: async (uri) => { await spotify.addToQueue(uri, await ensureHere()); if (isRemote()) { lastTrack = null; soon(); } },
-  shuffle: async (on) => { await spotify.shuffle(on); if (isRemote()) soon(); },
-  repeat: async (mode) => { await spotify.repeat(mode); if (isRemote()) soon(); },
+  // Sent to our device by id, and shown straight away: the in-browser player often never reports
+  // a shuffle/repeat change, which left the button looking dead.
+  shuffle: async (on) => {
+    const undo = pin({ shuffle: on });
+    try { await spotify.shuffle(on, await ensureHere()); } catch (e) { undo(); throw e; }
+    if (isRemote()) soon();
+  },
+  repeat: async (mode) => {
+    const undo = pin({ repeat_mode: REPEAT_MODES.indexOf(mode) });
+    try { await spotify.repeat(mode, await ensureHere()); } catch (e) { undo(); throw e; }
+    if (isRemote()) soon();
+  },
 };

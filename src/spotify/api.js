@@ -76,6 +76,6 @@ export const spotify = {
   previous: (deviceId) => api('/me/player/previous', { method: 'POST', query: { device_id: deviceId } }),
   seek: (ms, deviceId) => api('/me/player/seek', { method: 'PUT', query: { position_ms: ms, device_id: deviceId } }),
   volume: (pct, deviceId) => api('/me/player/volume', { method: 'PUT', query: { volume_percent: pct, device_id: deviceId } }),
-  shuffle: (on) => api('/me/player/shuffle', { method: 'PUT', query: { state: on } }),
-  repeat: (mode) => api('/me/player/repeat', { method: 'PUT', query: { state: mode } }),
+  shuffle: (on, deviceId) => api('/me/player/shuffle', { method: 'PUT', query: { state: on, device_id: deviceId } }),
+  repeat: (mode, deviceId) => api('/me/player/repeat', { method: 'PUT', query: { state: mode, device_id: deviceId } }),
 };
