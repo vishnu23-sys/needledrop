@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { logout } from '../spotify/auth.js';
 import { useStore, currentTrack } from '../store.js';
 import { usePalette } from '../hooks/usePalette.js';
+import { useMediaSession } from '../hooks/useMediaSession.js';
 import Transport from './Transport.jsx';
 import Toasts from './Toasts.jsx';
 import NowPlaying, { useGlobalKeys } from './NowPlaying.jsx';
@@ -70,6 +71,7 @@ export default function Shell() {
   usePalette(track?.album?.images?.at(-1)?.url);
   const [building, setBuilding] = useState(shouldBuild);
   useGlobalKeys();
+  useMediaSession(); // media keys + the OS media controls
 
   return (
     <div className="shell">
