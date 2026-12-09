@@ -42,3 +42,37 @@ export function readableOn([r, g, b]) {
   const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   return lum > 0.5 ? '#120f0d' : '#f3ece1';
 }
+
+const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+/** Relative luminance (WCAG): 0 = black, 1 = white. */
+export const luminance = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+
+function toHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function fromHsl(h, s, l) {
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0), f(8), f(4)].map((v) => Math.round(v * 255));
+}
+
+/**
+ * The same hue, lifted (and given a little colour) until it reads brighter than an "off" button
+ * on the dark page. The raw cover colour can be near black, which made "on" look like "off".
+ */
+export function legible(c, target = 0.46) {
+  if (luminance(c) >= target) return c;
+  const [h, s0, l0] = toHsl(c);
+  const s = s0 > 0.08 ? Math.max(s0, 0.6) : 0; // greys stay grey
+  let out = c;
+  for (let l = l0; l <= 1; l += 0.01) {
+    out = fromHsl(h, s, l);
+    if (luminance(out) >= target) break;
+  }
+  return out;
+}

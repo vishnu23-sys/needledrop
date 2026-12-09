@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractPalette, toHex, readableOn } from '../src/lib/palette.js';
+import { extractPalette, toHex, readableOn, legible, luminance } from '../src/lib/palette.js';
 
 function pixels(blocks) {
   // blocks: [[r,g,b,count], ...] -> flat RGBA array
@@ -40,5 +40,33 @@ describe('extractPalette', () => {
   it('picks dark or light text for a background', () => {
     expect(readableOn([250, 240, 200])).toBe('#120f0d');
     expect(readableOn([20, 30, 60])).toBe('#f3ece1');
+  });
+});
+
+describe('legible', () => {
+  const ink2 = [185, 176, 163]; // the colour of an "off" button
+
+  it('lifts a dark cover colour until it is brighter than an off button', () => {
+    const brown = [91, 60, 31];
+    const out = legible(brown);
+    expect(luminance(out)).toBeGreaterThan(luminance(ink2));
+    expect(out[0]).toBeGreaterThan(out[1]); // still warm: red > green > blue
+    expect(out[1]).toBeGreaterThan(out[2]);
+  });
+
+  it('keeps the hue of a dark blue', () => {
+    const out = legible([10, 20, 120]);
+    expect(out[2]).toBe(Math.max(...out));
+    expect(luminance(out)).toBeGreaterThan(luminance(ink2));
+  });
+
+  it('leaves greys grey', () => {
+    const out = legible([20, 20, 20]);
+    expect(Math.max(...out) - Math.min(...out)).toBeLessThanOrEqual(2);
+    expect(luminance(out)).toBeGreaterThan(luminance(ink2));
+  });
+
+  it('leaves an already bright colour alone', () => {
+    expect(legible([243, 236, 225])).toEqual([243, 236, 225]);
   });
 });

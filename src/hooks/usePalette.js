@@ -1,6 +1,6 @@
 // Pull colours from the current cover and push them into CSS (--c1..--c3) and the store.
 import { useEffect } from 'react';
-import { extractPalette, toHex } from '../lib/palette.js';
+import { extractPalette, toHex, legible } from '../lib/palette.js';
 import { useStore } from '../store.js';
 
 const cache = new Map();
@@ -34,6 +34,7 @@ export function usePalette(url) {
       if (!live) return;
       const root = document.documentElement.style;
       pal.forEach((c, i) => root.setProperty(`--c${i + 1}`, toHex(c)));
+      root.setProperty('--glow', toHex(legible(pal[0]))); // the cover colour, bright enough for icons and text
       useStore.getState().set({ palette: pal });
     });
     return () => { live = false; };
