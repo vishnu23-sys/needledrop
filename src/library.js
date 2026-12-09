@@ -88,6 +88,20 @@ export async function setSaved(track, on) {
   await (on ? spotify.save([track.uri]) : spotify.unsave([track.uri]));
 }
 
+/** Heart a song (or un-heart it) with a toast; puts the heart back if Spotify says no. */
+export async function toggleLiked(track) {
+  if (!track) return;
+  const s = useStore.getState();
+  const next = !s.saved[track.uri];
+  try {
+    await setSaved(track, next);
+    s.toast(next ? 'Added to Liked Songs' : 'Removed from Liked Songs');
+  } catch (e) {
+    s.set({ saved: { ...useStore.getState().saved, [track.uri]: !next } });
+    s.toast(`Couldn’t update Liked Songs: ${e.message}`);
+  }
+}
+
 export async function checkSaved(track) {
   const s = useStore.getState();
   if (track.uri in s.saved) return;

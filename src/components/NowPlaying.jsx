@@ -7,6 +7,7 @@ import gsap from 'gsap';
 import { useStore, positionNow, currentTrack } from '../store.js';
 import { controls } from '../spotify/player.js';
 import { cycleRepeat, toggleShuffle } from '../library.js';
+import { toggleMini } from './MiniPlayer.jsx';
 import { beatPulse, tapsToTempo } from '../lib/tempo.js';
 import { artistsOf, openUrl } from '../lib/format.js';
 import { DEFAULT_PALETTE } from '../hooks/usePalette.js';
@@ -412,6 +413,7 @@ export function useGlobalKeys() {
       if (e.ctrlKey || e.metaKey || e.altKey) return; // leave Ctrl+R (reload) and friends alone
       if (e.key === 's' || e.key === 'S') toggleShuffle();
       if (e.key === 'r' || e.key === 'R') cycleRepeat();
+      if (e.key === 'm' || e.key === 'M') toggleMini();
       if (e.key === '?') { const st = useStore.getState(); st.set({ help: !st.help }); }
       if (e.key === 'Escape' && useStore.getState().help) useStore.getState().set({ help: false });
     };

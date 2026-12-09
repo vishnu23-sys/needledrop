@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, positionNow, currentTrack } from '../store.js';
 import { controls } from '../spotify/player.js';
-import { checkSaved, cycleRepeat, setSaved, toggleShuffle } from '../library.js';
+import { checkSaved, cycleRepeat, toggleLiked, toggleShuffle } from '../library.js';
+import { canPopOut, toggleMini } from './MiniPlayer.jsx';
 import { mmss, artistsOf, openUrl } from '../lib/format.js';
 import { sleepLevel, sleepRemaining } from '../lib/sleep.js';
 
@@ -106,17 +107,7 @@ export default function Transport() {
     if (track) checkSaved(track).catch(() => {});
   }, [track?.uri]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function toggleLike() {
-    if (!track) return;
-    const next = !liked;
-    try {
-      await setSaved(track, next);
-      s.toast(next ? 'Added to Liked Songs' : 'Removed from Liked Songs');
-    } catch (e) {
-      s.set({ saved: { ...useStore.getState().saved, [track.uri]: !next } });
-      s.toast(`Couldn’t update Liked Songs: ${e.message}`);
-    }
-  }
+  const toggleLike = () => toggleLiked(track);
 
   const ready = !!s.deviceId || !!s.remote;
   return (
@@ -159,6 +150,14 @@ export default function Transport() {
         </div>
       </div>
       <div className="t-right">
+        {canPopOut() && (
+          <button className={`icon small ${s.mini ? 'on' : ''}`} onClick={toggleMini} aria-pressed={!!s.mini}
+            aria-label={s.mini ? 'Close the mini player' : 'Pop out a mini player'} title="Mini player (M)">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
+              <rect x="1.5" y="4.5" width="10" height="10" rx="2" /><path d="M9 1.5h5.5V7M14.5 1.5 8 8" />
+            </svg>
+          </button>
+        )}
         <SleepTimer hasTrack={!!track} />
         <input type="range" min="0" max="1" step="0.01" value={s.volume} onChange={(e) => controls.volume(Number(e.target.value))} aria-label="Volume" />
         <a className="powered" href="https://open.spotify.com" target="_blank" rel="noreferrer">Powered by Spotify</a>

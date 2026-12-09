@@ -22,6 +22,7 @@ export const useStore = create((set, get) => ({
   tempo: JSON.parse(localStorage.getItem('needledrop.tempo') || '{}'), // track id -> bpm (tap tempo)
   help: false,                // keyboard shortcuts overlay (?)
   sleep: null,                // sleep timer: { mode: 'time', at } or { mode: 'track' }
+  mini: null,                 // the pop-out mini player: { win, root } while its window is open
 
   set: (p) => set(p),
   fire: (type) => set({ fx: { type, id: Date.now() + Math.random() } }),

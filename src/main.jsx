@@ -5,6 +5,9 @@ import './styles.css';
 import { useStore } from './store.js';
 import { demoLibrary } from './demo.js';
 
-if (import.meta.env.DEV) Object.assign(window, { __store: useStore, __demoLibrary: demoLibrary });
+if (import.meta.env.DEV) {
+  Object.assign(window, { __store: useStore, __demoLibrary: demoLibrary });
+  import('./components/MiniPlayer.jsx').then((m) => { window.__mountMini = m.mountIn; }); // test the mini player in a frame
+}
 
 createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);

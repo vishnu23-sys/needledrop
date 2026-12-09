@@ -1,0 +1,90 @@
+/* Pop-out mini player. It lives in its own window (Document Picture-in-Picture in Chrome and Edge,
+   a pop-up elsewhere); every stylesheet is copied over, so the app's buttons and colours apply too. */
+html.mini-doc, html.mini-doc body { height: 100%; margin: 0; overflow: hidden; background: #0d0b0a; }
+.mini-root { height: 100%; }
+
+.mini {
+  position: relative; height: 100%; overflow: hidden; isolation: isolate;
+  display: grid; grid-template-rows: 1fr auto auto auto; justify-items: center; align-items: center; gap: 10px;
+  padding: 20px 18px 14px; color: var(--ink); font-family: var(--ui);
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--c2) 40%, #0d0b0a), #0d0b0a 72%);
+}
+.mini-bg {
+  position: absolute; inset: -60px; z-index: -1; background: center / cover no-repeat;
+  filter: blur(40px) saturate(1.6) brightness(0.42); transition: background-image .6s;
+}
+
+/* The record: grooves and the cover as its label spin at 33⅓ (1.8 s a turn); the light stays put. */
+.mini-deck { position: relative; width: min(60vmin, 240px); aspect-ratio: 1; }
+.mini-disc {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-radial-gradient(circle, #101010 0 1.4px, #1c1c1c 1.4px 2.8px);
+  box-shadow: 0 18px 44px rgba(0,0,0,0.7), 0 0 70px color-mix(in srgb, var(--c1) 30%, transparent), inset 0 0 0 1px rgba(255,255,255,0.07);
+  animation: mini-spin 1.8s linear infinite;
+}
+.mini.paused .mini-disc { animation-play-state: paused; }
+.mini-deck::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: conic-gradient(from 25deg, transparent 0 6%, rgba(255,255,255,0.16) 11%, transparent 17% 52%, rgba(255,255,255,0.11) 61%, transparent 67%);
+}
+.mini-label {
+  position: absolute; inset: 31%; border-radius: 50%;
+  background: linear-gradient(135deg, var(--c1), var(--c3)) center / cover no-repeat;
+  box-shadow: 0 0 0 3px #0e0e0e, 0 0 0 4px rgba(255,255,255,0.08);
+}
+.mini-label::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px;
+  border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ddd, #555 70%);
+}
+@keyframes mini-spin { to { transform: rotate(1turn); } }
+
+/* Tonearm: rests off the record when paused, swings onto the grooves when playing. */
+.mini-arm {
+  position: absolute; top: 1%; right: -1%; width: 4px; height: 62%; border-radius: 2px;
+  background: linear-gradient(90deg, #6f6f6f, #f2f2f2 45%, #8a8a8a);
+  transform-origin: 50% 0; transform: rotate(-7deg);
+  transition: transform .9s cubic-bezier(.3,.7,.2,1);
+  box-shadow: 2px 6px 10px rgba(0,0,0,0.5);
+}
+.mini.playing .mini-arm { transform: rotate(21deg); }
+.mini-arm::before {
+  content: ''; position: absolute; top: -10px; left: 50%; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fafafa, #8a8a8a 55%, #2a2a2a);
+  box-shadow: 0 3px 8px rgba(0,0,0,0.6);
+}
+.mini-arm::after {
+  content: ''; position: absolute; bottom: -12px; left: 50%; width: 11px; height: 17px; margin-left: -5.5px; border-radius: 2px;
+  background: linear-gradient(#e6e6e6, #7c7c7c); transform: rotate(16deg);
+}
+
+.mini-meta { width: 100%; min-width: 0; text-align: center; }
+.mini-meta b {
+  display: block; font: 600 clamp(15px, 6.4vmin, 22px)/1.15 var(--display); letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mini-meta span { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.mini-controls { display: flex; align-items: center; gap: 4px; }
+.mini-seek {
+  width: 100%; display: grid; grid-template-columns: 34px 1fr 38px; align-items: center; gap: 8px;
+  font: 500 10px var(--mono); color: var(--ink-3); cursor: pointer; padding: 4px 0;
+}
+.mini-seek .mini-time:last-child { text-align: right; }
+.mini-line { height: 3px; border-radius: 2px; background: rgba(243,236,225,0.14); overflow: hidden; transition: height .15s; }
+.mini-seek:hover .mini-line { height: 5px; }
+.mini-line i { display: block; height: 100%; background: var(--glow); transform-origin: left; transform: scaleX(0); }
+
+/* Wide and short: record on the left, the rest beside it. */
+@media (min-aspect-ratio: 5/4) {
+  .mini { grid-template-columns: auto 1fr; grid-template-rows: 1fr auto auto auto 1fr; justify-items: start; column-gap: 20px; row-gap: 8px; }
+  .mini-deck { grid-row: 1 / -1; width: min(74vh, 44vw); }
+  .mini-meta { grid-column: 2; grid-row: 2; text-align: left; }
+  .mini-controls { grid-column: 2; grid-row: 3; margin-left: -6px; }
+  .mini-seek { grid-column: 2; grid-row: 4; }
+}
+/* Tiny: just the record, the title and the buttons. */
+@media (max-height: 260px) and (max-aspect-ratio: 5/4) {
+  .mini { gap: 6px; padding: 12px; }
+  .mini-meta span, .mini-seek { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .mini-disc { animation: none; } .mini-arm { transition: none; } }

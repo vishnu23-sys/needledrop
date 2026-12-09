@@ -7,6 +7,8 @@ const GROUPS = [
     [['Shift', '→'], 'Next song'],
     [['Shift', '←'], 'Previous song'],
     [['S'], 'Shuffle on / off'],
+    [['M'], 'Pop out the mini player'],
+    [['L'], 'Like the song (in the mini player)'],
     [['R'], 'Repeat: off, crate, song'],
     [['?'], 'This list'],
   ]],

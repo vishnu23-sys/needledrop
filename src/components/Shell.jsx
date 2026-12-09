@@ -16,6 +16,7 @@ import Tunnel from './Tunnel.jsx';
 import LiquidField from './LiquidField.jsx';
 import BuildLog, { shouldBuild } from './BuildLog.jsx';
 import Shortcuts from './Shortcuts.jsx';
+import MiniPortal from './MiniPlayer.jsx';
 
 const VIEWS = [
   ['room', 'Record room'],
@@ -100,6 +101,7 @@ export default function Shell() {
       <Toasts />
       <Tunnel />
       <Shortcuts />
+      <MiniPortal />
       {building && <BuildLog onDone={() => setBuilding(false)} />}
     </div>
   );
