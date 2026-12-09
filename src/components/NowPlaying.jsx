@@ -1,6 +1,6 @@
 // Now playing: the sleeve shows the cover untouched; our own record slides out and spins.
 // Click the sleeve (or press F) to flip it over. Tap T to the beat to lock the pulse to the song.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import gsap from 'gsap';
@@ -15,6 +15,7 @@ import { grooveTexture, labelTexture, loadCover, sleeveBackTexture } from '../th
 import { toHex } from '../lib/palette.js';
 import MapMaterial from '../three/MapMaterial.jsx';
 import Aurora from './Aurora.jsx';
+import ShareCard, { makeCard } from './ShareCard.jsx';
 
 const SIZE = 3;            // sleeve width/height
 const R = 1.42;            // record radius
@@ -344,6 +345,18 @@ export default function NowPlaying() {
   const [flipped, setFlipped] = useState(false);
   const taps = useRef([]);
   const tempo = track ? s.tempo[track.id] : null;
+  const [card, setCard] = useState(null);       // the share card being previewed: { blob, track }
+  const [drawing, setDrawing] = useState(false);
+  const shareCard = async () => {
+    if (!track || drawing) return;
+    setDrawing(true);
+    try { setCard({ blob: await makeCard(track, palette, tempo?.bpm), track }); }
+    catch { useStore.getState().toast('Couldn’t draw the card this time. Try again?'); }
+    finally { setDrawing(false); }
+  };
+  const shareRef = useRef(shareCard);
+  shareRef.current = shareCard;
+  const closeCard = useCallback(() => setCard(null), []);
 
   useEffect(() => { taps.current = []; }, [track?.id]);
 
@@ -351,6 +364,7 @@ export default function NowPlaying() {
     const onKey = (e) => {
       if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'f' || e.key === 'F') setFlipped((f) => !f);
+      if ((e.key === 'c' || e.key === 'C') && !e.repeat) shareRef.current();
       if ((e.key === 't' || e.key === 'T') && track && !e.repeat) { // holding T down isn't tapping
         if (useStore.getState().state?.paused) { useStore.getState().toast('Play the song, then tap along to the beat'); return; }
         taps.current = [...taps.current, positionNow()].slice(-16);
@@ -395,10 +409,12 @@ export default function NowPlaying() {
         <p className="np-artist">{artistsOf(track)}</p>
         <div className="np-actions">
           <button onClick={() => setFlipped((f) => !f)}>{flipped ? 'Show the cover' : 'Flip the sleeve'} <kbd>F</kbd></button>
+          <button onClick={shareCard} disabled={drawing}>{drawing ? 'Drawing your card…' : 'Share card'} <kbd>C</kbd></button>
           <span className="tap">{tempo ? `${Math.round(tempo.bpm)} BPM · tap again to adjust` : 'Tap along to the beat'} <kbd>T</kbd></span>
           <a href={openUrl(track.album?.uri)} target="_blank" rel="noreferrer">Open in Spotify ↗</a>
         </div>
       </div>
+      {card && <ShareCard card={card} onClose={closeCard} />}
     </div>
   );
 }

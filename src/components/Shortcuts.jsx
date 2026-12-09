@@ -15,6 +15,7 @@ const GROUPS = [
   ['Now playing', [
     [['T'], 'Tap along to the beat (4+ taps) to make the sky move with it'],
     [['F'], 'Flip the sleeve'],
+    [['C'], 'Make a “now spinning” card to share'],
   ]],
   ['Record room', [
     [['Scroll'], 'Walk the aisle'],
