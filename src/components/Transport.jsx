@@ -111,7 +111,7 @@ export default function Transport() {
 
   const ready = !!s.deviceId || !!s.remote;
   return (
-    <footer className="transport">
+    <footer className="transport" onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`); }}>
       <div className="t-track">
         {track ? (
           <>

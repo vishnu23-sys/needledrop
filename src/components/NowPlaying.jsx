@@ -373,7 +373,7 @@ function BigTitle({ track, tempo, paused }) {
 
   return (
     <div className={`np-bigtype ${paused ? 'paused' : ''}`} aria-hidden="true">
-      <span ref={el} style={{ fontSize: size ? `${size}px` : undefined, visibility: size ? 'visible' : 'hidden', backgroundImage: cover ? `linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0) 60%), url("${cover}")` : undefined }}>
+      <span ref={el} data-text={track.name} style={{ fontSize: size ? `${size}px` : undefined, visibility: size ? 'visible' : 'hidden', backgroundImage: cover ? `linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0) 60%), url("${cover}")` : undefined }}>
         {track.name}
       </span>
     </div>
@@ -442,7 +442,11 @@ export default function NowPlaying() {
         <Turntable track={track} palette={palette} flipped={flipped} onFlip={() => setFlipped((f) => !f)} />
       </Canvas>
       <div className="np-info">
-        <a className="np-title" href={openUrl(track.uri)} target="_blank" rel="noreferrer">{track.name}</a>
+        <span className="np-title-wrap">
+          <a className="np-title" href={openUrl(track.uri)} target="_blank" rel="noreferrer">{track.name}</a>
+          {/* Like the song and a sticker slaps onto its name; unlike it and the sticker peels off. */}
+          {s.saved[track.uri] && <span className="sticker" key={track.uri} aria-label="In your Liked Songs">♥ Liked</span>}
+        </span>
         <p className="np-artist">{artistsOf(track)}</p>
         <div className="np-actions">
           <button onClick={() => setFlipped((f) => !f)}>{flipped ? 'Show the cover' : 'Flip the sleeve'} <kbd>F</kbd></button>

@@ -100,6 +100,21 @@ code { font-family: var(--mono); font-size: 0.9em; background: rgba(255,255,255,
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; align-items: center;
   padding: 12px 20px; border-top: 1px solid var(--line); background: var(--panel); backdrop-filter: blur(14px); z-index: 5;
 }
+/* Liquid glass: frosted, tinted by the cover, a bright rim, and a highlight that follows the pointer. */
+.transport {
+  --mx: 50%;
+  position: relative; isolation: isolate; border-top-color: transparent;
+  background:
+    radial-gradient(420px 120px at var(--mx) 0%, rgba(255,255,255,0.10), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c1) 10%, rgba(30,26,24,0.55)), color-mix(in srgb, var(--c3) 14%, rgba(14,12,11,0.78)));
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -1px 0 rgba(0,0,0,0.4), 0 -18px 40px rgba(0,0,0,0.35);
+}
+.transport::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--glow) 70%, #fff) var(--mx), transparent);
+  opacity: 0.8; transition: background .2s;
+}
 .t-track { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .t-art img { width: 48px; height: 48px; border-radius: 4px; display: block; }
 .t-meta { display: flex; flex-direction: column; min-width: 0; }
@@ -456,6 +471,52 @@ a.s-name:hover { text-decoration: underline; }
 .np-bigtype.paused span { animation-play-state: running, paused; opacity: 0.6; transition: opacity .6s; }
 @keyframes np-big-in { from { clip-path: inset(100% -10% -30% -10%); translate: 0 0.35em; opacity: 0; } to { clip-path: inset(-30% -10% -30% -10%); translate: 0 0; } }
 @keyframes np-big-drift { to { background-position: 100% 50%; } }
+/* CRT glitch as a new song lands: red and cyan copies tear across in slices, with scanlines, then settle. */
+.np-bigtype span { position: relative; }
+.np-bigtype span::before, .np-bigtype span::after {
+  content: attr(data-text); position: absolute; inset: 0; padding: inherit; pointer-events: none;
+  -webkit-background-clip: border-box; background-clip: border-box; background: none; opacity: 0;
+  animation: np-glitch .75s steps(1) .15s both;
+}
+.np-bigtype span::before { color: #ff2a6d; mix-blend-mode: screen; }
+.np-bigtype span::after {
+  color: #2de2e6; mix-blend-mode: screen; animation-name: np-glitch-b;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0 2px, transparent 2px 5px); -webkit-background-clip: border-box;
+}
+@keyframes np-glitch {
+  0% { opacity: 1; transform: translate(-0.06em, 0); clip-path: inset(10% 0 62% 0); }
+  15% { transform: translate(0.05em, 0); clip-path: inset(55% 0 20% 0); }
+  30% { transform: translate(-0.03em, 0); clip-path: inset(30% 0 45% 0); }
+  45% { transform: translate(0.08em, 0); clip-path: inset(72% 0 5% 0); }
+  60% { transform: translate(-0.02em, 0); clip-path: inset(0 0 80% 0); }
+  75% { transform: translate(0.02em, 0); clip-path: inset(40% 0 40% 0); }
+  100% { opacity: 0; transform: none; clip-path: inset(0); }
+}
+@keyframes np-glitch-b {
+  0% { opacity: 1; transform: translate(0.06em, 0); clip-path: inset(60% 0 12% 0); }
+  15% { transform: translate(-0.07em, 0); clip-path: inset(18% 0 58% 0); }
+  30% { transform: translate(0.04em, 0); clip-path: inset(48% 0 30% 0); }
+  45% { transform: translate(-0.05em, 0); clip-path: inset(5% 0 75% 0); }
+  60% { transform: translate(0.03em, 0); clip-path: inset(78% 0 0 0); }
+  75% { transform: translate(-0.02em, 0); clip-path: inset(35% 0 45% 0); }
+  100% { opacity: 0; transform: none; clip-path: inset(0); }
+}
+@media (prefers-reduced-motion: reduce) { .np-bigtype span::before, .np-bigtype span::after { animation: none; } }
+
+/* The Liked sticker: slapped on at an angle with a bounce, peeling off when you unlike. */
+.np-title-wrap { position: relative; display: inline-block; }
+.sticker {
+  position: absolute; top: -0.55em; right: -3.6em; z-index: 2;
+  font: 700 12px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+  padding: 8px 11px 7px; border-radius: 999px; color: #1a0d08;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--glow) 80%, #fff), var(--glow));
+  box-shadow: 0 0 0 3px #f3ece1, 0 8px 18px rgba(0,0,0,0.45);
+  rotate: 12deg; animation: sticker-slap .55s cubic-bezier(.2,1.6,.4,1) both;
+}
+.sticker::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.55) 45%, transparent 60%); background-size: 250% 100%; animation: sticker-shine 1.2s .4s ease-out both; }
+@keyframes sticker-slap { 0% { opacity: 0; scale: 2.4; rotate: -20deg; filter: blur(3px); } 60% { opacity: 1; scale: 0.92; filter: none; } 100% { scale: 1; rotate: 12deg; } }
+@keyframes sticker-shine { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+@media (max-width: 700px) { .sticker { right: auto; left: 50%; top: -2.2em; translate: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .np-bigtype span { animation: none; transform: none; } }
 
 /* Your listening: top artists as big type with a floating photo on hover */
