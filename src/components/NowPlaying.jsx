@@ -336,46 +336,25 @@ function Turntable({ track, palette, flipped, onFlip }) {
   );
 }
 
-/**
- * The song's name behind the turntable: heavy type fitted edge to edge, cut out of the album cover
- * (the art shows through the letters and drifts), rising in per song and thumping on the tapped beat.
- */
-function BigTitle({ track, tempo, paused }) {
-  const el = useRef();
-  const [size, setSize] = useState(null);
+/** The cover, blurred into a slowly turning halo behind the turntable; it swells on the tapped beat. */
+function Halo({ track, tempo, paused }) {
+  const box = useRef();
   const cover = track.album?.images?.[0]?.url;
-
-  // Fit to the width: measure at 100px, scale to 94% of the window (capped so short titles don't tower).
-  useEffect(() => {
-    let live = true;
-    const fit = () => {
-      const g = document.createElement('canvas').getContext('2d');
-      g.font = '600 100px Fraunces, Georgia, serif';
-      const w = g.measureText(track.name).width * 0.955 || 1; // letter-spacing -0.045em
-      if (live) setSize(Math.max(64, Math.min((innerWidth * 0.94 * 100) / w, innerHeight * 0.42)));
-    };
-    document.fonts.ready.then(fit);
-    addEventListener('resize', fit);
-    return () => { live = false; removeEventListener('resize', fit); };
-  }, [track.name]);
-
-  // A thump on every tapped beat (and a slow breath without one).
   useEffect(() => {
     let raf;
     const loop = () => {
       const p = paused ? 0 : beatPulse(tempo, positionNow());
-      el.current?.style.setProperty('--pulse', p.toFixed(3));
+      box.current?.style.setProperty('--pulse', p.toFixed(3));
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [tempo, paused]);
-
+  if (!cover) return null;
+  const bg = { backgroundImage: `url("${cover}")` };
   return (
-    <div className={`np-bigtype ${paused ? 'paused' : ''}`} aria-hidden="true">
-      <span ref={el} data-text={track.name} style={{ fontSize: size ? `${size}px` : undefined, visibility: size ? 'visible' : 'hidden', backgroundImage: cover ? `linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0) 60%), url("${cover}")` : undefined }}>
-        {track.name}
-      </span>
+    <div ref={box} className={`np-halo ${paused ? 'paused' : ''}`} aria-hidden="true">
+      <i style={bg} /><i style={bg} />
     </div>
   );
 }
@@ -434,7 +413,7 @@ export default function NowPlaying() {
   return (
     <div className="np">
       <Aurora />
-      <BigTitle track={track} tempo={tempo} paused={!!s.state?.paused} key={track.id} />
+      <Halo track={track} tempo={tempo} paused={!!s.state?.paused} key={track.id} />
       <Canvas className="np-canvas" camera={{ position: [0, 0, 7], fov: 35 }} dpr={[1, 2]} gl={{ antialias: true }} onCreated={(st) => { if (import.meta.env.DEV) window.__np = st; }}>
         <ambientLight intensity={0.55} />
         <directionalLight position={[-3, 4, 6]} intensity={2.2} color="#fff1dc" />
@@ -443,7 +422,7 @@ export default function NowPlaying() {
       </Canvas>
       <div className="np-info">
         <span className="np-title-wrap">
-          <a className="np-title" href={openUrl(track.uri)} target="_blank" rel="noreferrer">{track.name}</a>
+          <a className="np-title" key={track.id} data-text={track.name} href={openUrl(track.uri)} target="_blank" rel="noreferrer">{track.name}</a>
           {/* Like the song and a sticker slaps onto its name; unlike it and the sticker peels off. */}
           {s.saved[track.uri] && <span className="sticker" key={track.uri} aria-label="In your Liked Songs">♥ Liked</span>}
         </span>
