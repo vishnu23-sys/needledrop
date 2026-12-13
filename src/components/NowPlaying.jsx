@@ -336,6 +336,50 @@ function Turntable({ track, palette, flipped, onFlip }) {
   );
 }
 
+/**
+ * The song's name behind the turntable: heavy type fitted edge to edge, cut out of the album cover
+ * (the art shows through the letters and drifts), rising in per song and thumping on the tapped beat.
+ */
+function BigTitle({ track, tempo, paused }) {
+  const el = useRef();
+  const [size, setSize] = useState(null);
+  const cover = track.album?.images?.[0]?.url;
+
+  // Fit to the width: measure at 100px, scale to 94% of the window (capped so short titles don't tower).
+  useEffect(() => {
+    let live = true;
+    const fit = () => {
+      const g = document.createElement('canvas').getContext('2d');
+      g.font = '600 100px Fraunces, Georgia, serif';
+      const w = g.measureText(track.name).width * 0.955 || 1; // letter-spacing -0.045em
+      if (live) setSize(Math.max(64, Math.min((innerWidth * 0.94 * 100) / w, innerHeight * 0.42)));
+    };
+    document.fonts.ready.then(fit);
+    addEventListener('resize', fit);
+    return () => { live = false; removeEventListener('resize', fit); };
+  }, [track.name]);
+
+  // A thump on every tapped beat (and a slow breath without one).
+  useEffect(() => {
+    let raf;
+    const loop = () => {
+      const p = paused ? 0 : beatPulse(tempo, positionNow());
+      el.current?.style.setProperty('--pulse', p.toFixed(3));
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [tempo, paused]);
+
+  return (
+    <div className={`np-bigtype ${paused ? 'paused' : ''}`} aria-hidden="true">
+      <span ref={el} style={{ fontSize: size ? `${size}px` : undefined, visibility: size ? 'visible' : 'hidden', backgroundImage: cover ? `linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0) 60%), url("${cover}")` : undefined }}>
+        {track.name}
+      </span>
+    </div>
+  );
+}
+
 const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
 
 export default function NowPlaying() {
@@ -390,14 +434,7 @@ export default function NowPlaying() {
   return (
     <div className="np">
       <Aurora />
-      {/* The song's name, huge and outlined, drifting behind the turntable (big-type marquee). */}
-      <div className={`np-marquee ${s.state?.paused ? 'paused' : ''}`} aria-hidden="true" key={track.id}>
-        <div className="np-marquee-track">
-          {[0, 1].map((copy) => (
-            <span key={copy}>{Array.from({ length: 3 }, () => `${track.name} — ${artistsOf(track)} — `).join('')}</span>
-          ))}
-        </div>
-      </div>
+      <BigTitle track={track} tempo={tempo} paused={!!s.state?.paused} key={track.id} />
       <Canvas className="np-canvas" camera={{ position: [0, 0, 7], fov: 35 }} dpr={[1, 2]} gl={{ antialias: true }} onCreated={(st) => { if (import.meta.env.DEV) window.__np = st; }}>
         <ambientLight intensity={0.55} />
         <directionalLight position={[-3, 4, 6]} intensity={2.2} color="#fff1dc" />

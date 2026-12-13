@@ -77,7 +77,7 @@ export default function Shell() {
   return (
     <div className="shell">
       <header className="topbar">
-        <span className="brand">Needledrop</span>
+        <span className="brand"><img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="22" height="22" />Needledrop</span>
         <nav>
           {VIEWS.map(([id, label]) => (
             <button key={id} className={view === id || (id === 'room' && view === 'crate') ? 'on' : ''} onClick={(e) => switchTo(id, e)}>{label}</button>
