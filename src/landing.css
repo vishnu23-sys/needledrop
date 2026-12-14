@@ -1,0 +1,61 @@
+/* The landing page: scrolls over a fixed 3D turntable. */
+.landing {
+  --intro: 0; --fade: 0;
+  position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #21170f 0%, #0d0b0a 62%);
+}
+.ld-stage {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  /* dim behind the title, full strength while it builds, then it steps back for the covers */
+  opacity: calc((0.16 + 0.84 * var(--intro)) * (1 - 0.8 * var(--fade)));
+}
+.landing section { position: relative; z-index: 1; min-height: 100vh; min-height: 100svh; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.ld-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+.ld-hero > :not(.ld-scroll) { opacity: calc(1 - var(--intro)); translate: 0 calc(var(--intro) * -40px); }
+.chrome-title { display: block; width: min(94vw, 1040px); aspect-ratio: 4 / 1; margin: -6px 0 -10px; filter: drop-shadow(0 10px 40px rgba(232, 120, 60, 0.25)); }
+.chrome-fallback { font: 600 clamp(56px, 12vw, 150px)/1 var(--display); }
+.ld-hero .lede { margin: 6px 0 28px; }
+.ld-doors { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.ld-doors .cta { text-decoration: none; display: inline-block; }
+.ld-login { border-radius: 999px; padding: 13px 26px; font-weight: 600; }
+.ld-scroll {
+  position: absolute; left: 50%; bottom: 24px; translate: -50% 0; opacity: calc(1 - var(--intro) * 2);
+  font: 11px var(--mono); letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink-3);
+}
+.ld-scroll::after { content: ''; display: block; width: 1px; height: 36px; margin: 10px auto 0; background: linear-gradient(var(--ink-3), transparent); animation: ld-drip 1.8s ease-in-out infinite; transform-origin: top; }
+@keyframes ld-drip { 0% { scale: 1 0; } 50% { scale: 1 1; } 100% { scale: 1 1; opacity: 0; } }
+
+/* The story: text on the left, the turntable building on the right. */
+.ld-step { display: flex; align-items: center; padding: 0 8vw; }
+.ld-step > div { max-width: 36ch; }
+.ld-num { font: 500 13px var(--mono); letter-spacing: 0.25em; color: var(--glow); }
+.ld-step h2 { font: 300 clamp(40px, 5.6vw, 82px)/1.02 var(--display); letter-spacing: -0.02em; margin: 12px 0 18px; }
+.ld-step p { color: var(--ink-2); font-size: 18px; line-height: 1.6; margin: 0; }
+
+/* Covers marquee: two rows drifting opposite ways; hover pauses it and lifts a cover. */
+.ld-covers { display: flex; flex-direction: column; justify-content: center; gap: 18px; overflow: hidden; padding: 10vh 0; }
+.ld-covers h2 { font: 300 clamp(36px, 5vw, 72px)/1 var(--display); text-align: center; margin: 0 0 18px; letter-spacing: -0.02em; }
+.ld-row { display: flex; gap: 16px; width: max-content; animation: ld-marquee 80s linear infinite; }
+.ld-row.rev { animation-direction: reverse; animation-duration: 95s; }
+.ld-covers:hover .ld-row { animation-play-state: paused; }
+.ld-row img {
+  width: 160px; height: 160px; border-radius: 6px; object-fit: cover; display: block;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); filter: saturate(0.8) brightness(0.8);
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.4s;
+}
+.ld-row img:hover { transform: scale(1.16) rotate(-2deg); filter: none; position: relative; z-index: 2; }
+@keyframes ld-marquee { to { transform: translateX(-50%); } }
+
+.ld-end { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+.ld-end h2 { font: 300 clamp(56px, 10vw, 150px)/1 var(--display); letter-spacing: -0.03em; margin: 0 0 30px; }
+
+@media (max-width: 860px) {
+  .ld-step { align-items: flex-end; padding: 0 5vw 10vh; }
+  .ld-step > div { background: rgba(13, 11, 10, 0.72); backdrop-filter: blur(10px); padding: 20px 22px; border-radius: 14px; }
+  .ld-row img { width: 120px; height: 120px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-row, .ld-scroll::after { animation: none; }
+}
