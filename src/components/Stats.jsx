@@ -4,12 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, stagger } from 'animejs';
 import * as echarts from 'echarts/core';
 import { BarChart, PieChart } from 'echarts/charts';
-import { PolarComponent, TooltipComponent, GridComponent } from 'echarts/components';
+import { PolarComponent, TooltipComponent, GridComponent, GraphicComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import { useStore } from '../store.js';
 import { spotify } from '../spotify/api.js';
 import { demoStats } from '../demo.js';
-import { artistMix, decades, genreMix, hourHistogram, peakPhrase } from '../lib/stats.js';
+import { artistMix, decades, genreMix, hourHistogram, peakPhrase, raceFrames } from '../lib/stats.js';
 import { artistsOf } from '../lib/format.js';
 import { pickImage } from '../three/covers.js';
 import { playTrack } from '../library.js';
@@ -18,7 +18,7 @@ import { controls } from '../spotify/player.js';
 import { toHex } from '../lib/palette.js';
 import { DEFAULT_PALETTE } from '../hooks/usePalette.js';
 
-echarts.use([BarChart, PieChart, PolarComponent, TooltipComponent, GridComponent, CanvasRenderer]);
+echarts.use([BarChart, PieChart, PolarComponent, TooltipComponent, GridComponent, GraphicComponent, CanvasRenderer]);
 
 const RANGES = [['short_term', 'Last 4 weeks'], ['medium_term', 'Last 6 months'], ['long_term', 'All time']];
 const INK = '#b9b0a3', LINE = 'rgba(243,236,225,0.12)';
@@ -102,20 +102,121 @@ function ArtistList({ artists, onPlay }) {
     pos.current.tx = e.clientX - r.left;
     pos.current.ty = e.clientY - r.top;
   };
+  const [open, setOpen] = useState(null);
   return (
     <div className="st-list" onPointerMove={move} onPointerLeave={() => setHover(null)}>
       {artists.map((a, i) => (
-        <button key={a.id} className={`st-li ${hover === i ? 'on' : ''} ${hover != null && hover !== i ? 'dim' : ''}`} style={{ '--i': i }}
-          onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => onPlay(a)}>
-          <span className="st-li-n">{String(i + 1).padStart(2, '0')}</span>
-          <img className="st-li-thumb" src={pickImage(a.images)} alt="" loading="lazy" />
-          <span className="st-li-name">{a.name}</span>
-          <span className="st-li-line" />
-          <span className="st-li-play">Play ↗</span>
-        </button>
+        <div key={a.id} className={`st-item ${open === i ? 'open' : ''}`} onPointerEnter={() => setHover(open === i ? null : i)}>
+          <button className={`st-li ${hover === i ? 'on' : ''} ${hover != null && hover !== i ? 'dim' : ''}`} style={{ '--i': i }}
+            onFocus={() => setHover(i)} onBlur={() => setHover(null)} aria-expanded={open === i}
+            onClick={() => { setOpen(open === i ? null : i); setHover(null); }} data-cursor={open === i ? 'Close' : 'Open'}>
+            <span className="st-li-n">{String(i + 1).padStart(2, '0')}</span>
+            <img className="st-li-thumb" src={pickImage(a.images)} alt="" loading="lazy" />
+            <span className="st-li-name">{a.name}</span>
+            <span className="st-li-line" />
+            <span className="st-li-play">{open === i ? '−' : '+'}</span>
+          </button>
+          {/* Opens like a drawer: the photo large, what they sound like, and a play button. */}
+          <div className="st-more" inert={open !== i}>
+            <div className="st-more-in">
+              <img src={pickImage(a.images)} alt="" loading="lazy" />
+              <div>
+                <p className="st-more-k">Number {i + 1} for you</p>
+                {a.genres?.length > 0 && <p className="st-more-g">{[...new Set(a.genres)].slice(0, 3).join(' · ')}</p>}
+                {a.followers?.total != null && <p className="st-more-k">{a.followers.total.toLocaleString()} followers</p>}
+                <button className="cta small" onClick={() => onPlay(a)}>Play {a.name}</button>
+              </div>
+            </div>
+          </div>
+        </div>
       ))}
       <div className={`st-float ${hover != null ? 'show' : ''}`} ref={card} aria-hidden="true">
         {artists.map((a, i) => <img key={a.id} src={pickImage(a.images)} className={hover === i ? 'on' : ''} alt="" />)}
+      </div>
+    </div>
+  );
+}
+
+// The race runs from your oldest taste to your newest (racing bars reel).
+const RACE = [['long_term', 'All time'], ['medium_term', 'Last 6 months'], ['short_term', 'Last 4 weeks']];
+
+/** Your top artists racing from all time to the last 4 weeks. Starts when it scrolls into view. */
+function ArtistRace({ lists, palette }) {
+  const el = useRef(), chart = useRef(), timer = useRef();
+  const [step, setStep] = useState(-1);
+  const { names, frames } = raceFrames(lists, 8);
+  const colors = [palette[0], palette[1], palette[2]].map(toHex).concat(['#e8a54b', '#7d9c8f', '#b56a8a', '#8b7fb8', '#c0582c']);
+
+  useLayoutEffect(() => {
+    const c = echarts.init(el.current, null, { renderer: 'canvas' });
+    chart.current = c;
+    const ro = new ResizeObserver(() => c.resize());
+    ro.observe(el.current);
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); setStep(0); } }, { threshold: 0.4 });
+    io.observe(el.current);
+    return () => { ro.disconnect(); io.disconnect(); c.dispose(); };
+  }, []);
+
+  useEffect(() => {
+    const c = chart.current;
+    if (!c || step < 0 || !names.length) return undefined;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const at = still ? frames.length - 1 : Math.min(step, frames.length - 1);
+    c.setOption({
+      animationDuration: 0, animationDurationUpdate: still ? 0 : 1600, animationEasing: 'linear', animationEasingUpdate: 'cubicInOut',
+      grid: { left: 8, right: 30, top: 6, bottom: 6, containLabel: true },
+      xAxis: { type: 'value', max: 'dataMax', show: false },
+      yAxis: {
+        type: 'category', data: names, inverse: true, max: Math.min(names.length, 8) - 1,
+        axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { color: '#f3ece1', fontFamily: 'Space Grotesk', fontSize: 13, width: 130, overflow: 'truncate' },
+        animationDuration: 300, animationDurationUpdate: 300,
+      },
+      series: [{
+        type: 'bar', realtimeSort: true, data: frames[at], barWidth: '62%',
+        itemStyle: { borderRadius: [0, 6, 6, 0], color: (p) => colors[p.dataIndex % colors.length] },
+        label: { show: true, position: 'right', color: '#b9b0a3', fontFamily: 'JetBrains Mono', fontSize: 11, formatter: (p) => (p.value ? '' : 'gone') },
+      }],
+      graphic: [{ type: 'text', right: 36, bottom: 18, style: { text: RACE[at][1], font: '300 30px Fraunces, serif', fill: 'rgba(243,236,225,0.35)' } }],
+    });
+    if (!still && step < frames.length - 1) timer.current = setTimeout(() => setStep(step + 1), 2300);
+    return () => clearTimeout(timer.current);
+  }, [step, names.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="st-card st-race">
+      <div className="st-race-top">
+        <div><h3>How your top artists moved</h3><p className="st-sub">All time, then the last 6 months, then the last 4 weeks</p></div>
+        <button className="ghost" onClick={() => { chart.current?.clear(); setStep(0); }} disabled={step < frames.length - 1}>Replay</button>
+      </div>
+      <div ref={el} className="st-chart race" />
+    </div>
+  );
+}
+
+/** Your #1 artist as a holographic trading card: it tilts towards the pointer and the foil shifts. */
+function HoloCard({ artist, label }) {
+  const card = useRef();
+  const move = (e) => {
+    const r = card.current.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    card.current.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+    card.current.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+    card.current.style.setProperty('--rx', `${((x - 0.5) * 22).toFixed(2)}deg`);
+    card.current.style.setProperty('--ry', `${((0.5 - y) * 22).toFixed(2)}deg`);
+  };
+  const leave = () => { for (const k of ['--mx', '--my', '--rx', '--ry']) card.current.style.removeProperty(k); };
+  return (
+    <div className="holo" onPointerMove={move} onPointerLeave={leave}>
+      <div className="holo-card" ref={card}>
+        <img src={pickImage(artist.images)} alt="" />
+        <div className="holo-foil" />
+        <div className="holo-text">
+          <span className="holo-no">No. 1</span>
+          <strong>{artist.name}</strong>
+          <span>{label}{artist.genres?.[0] ? ` · ${artist.genres[0]}` : ''}</span>
+        </div>
+        <div className="holo-glare" />
       </div>
     </div>
   );
@@ -128,6 +229,20 @@ export default function Stats() {
   const [data, setData] = useState(null);
   const [recent, setRecent] = useState(null);
   const grid = useRef();
+  const [race, setRace] = useState(null); // top artists for each period, oldest first
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const lists = demo
+          ? RACE.map(([r]) => demoStats(r).artists.items)
+          : await Promise.all(RACE.map(([r]) => spotify.top('artists', r).then((x) => x?.items ?? [])));
+        if (live) setRace(lists);
+      } catch { /* the race just doesn't show */ }
+    })();
+    return () => { live = false; };
+  }, [demo]);
 
   useEffect(() => {
     let live = true;
@@ -177,6 +292,13 @@ export default function Stats() {
           ))}
         </div>
       </header>
+
+      {data?.artists?.[0] && (
+        <section className="st-top">
+          <HoloCard artist={data.artists[0]} label={RANGES.find(([id]) => id === range)[1]} />
+          {race?.some((l) => l.length) && <ArtistRace lists={race} palette={palette} />}
+        </section>
+      )}
 
       <section className="st-charts">
         <div className="st-card">

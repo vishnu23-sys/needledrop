@@ -58,3 +58,17 @@ export function peakPhrase(hist) {
   const part = h < 5 ? 'after midnight' : h < 12 ? 'in the morning' : h < 17 ? 'in the afternoon' : h < 21 ? 'in the evening' : 'late at night';
   return `You listen most ${part}, around ${String(h).padStart(2, '0')}:00`;
 }
+
+/**
+ * Data for the racing bar chart: one frame per period (lists of artists, best first). An artist scores
+ * (list length - rank) in a period and 0 where they're missing. Only artists in the top `keep` of
+ * some period run, so the race stays readable.
+ */
+export function raceFrames(lists, keep = 8) {
+  const ls = lists.map((l) => l ?? []);
+  const runners = new Map();
+  for (const l of ls) for (const x of l.slice(0, keep)) if (!runners.has(x.id)) runners.set(x.id, x.name);
+  const ids = [...runners.keys()];
+  const frames = ls.map((l) => ids.map((id) => { const i = l.findIndex((x) => x.id === id); return i < 0 ? 0 : l.length - i; }));
+  return { names: ids.map((id) => runners.get(id)), frames };
+}

@@ -556,3 +556,57 @@ html.cursor-seen .cursor-ring, html.cursor-seen .cursor-dot { opacity: 1; }
 .cursor-ring span { font: 500 10px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #1a0f08; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
 .cursor-ring.label span { opacity: 1; }
 html.cursor-seen .cursor-ring.text, html.cursor-seen .cursor-dot.off { opacity: 0; }
+
+/* Your listening: the #1 holo card next to the artist race. */
+.st-top { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 22px; align-items: stretch; margin: 10px 0 22px; }
+.st-race { display: flex; flex-direction: column; }
+.st-race-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.st-chart.race { flex: 1; min-height: 300px; }
+.holo { perspective: 900px; display: grid; place-items: center; }
+.holo-card {
+  --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg;
+  position: relative; width: 100%; aspect-ratio: 5 / 7; border-radius: 18px; overflow: hidden;
+  transform: rotateY(var(--rx)) rotateX(var(--ry)); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  background: #1a1411;
+}
+.holo:hover .holo-card { transition: transform 0.08s linear; }
+.holo-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.holo-foil {
+  position: absolute; inset: 0; mix-blend-mode: color-dodge; opacity: 0.55;
+  background:
+    repeating-linear-gradient(115deg, #ff6fa8 0%, #ffd36e 7%, #6ff3c0 14%, #6ec4ff 21%, #c46fff 28%, #ff6fa8 35%),
+    repeating-linear-gradient(25deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 5px);
+  background-size: 260% 260%, 100% 100%;
+  background-position: var(--mx) var(--my), 0 0;
+  -webkit-mask-image: linear-gradient(180deg, transparent 10%, #000 45%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 10%, #000 45%, #000 100%);
+}
+.holo-glare { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.45), transparent 45%); mix-blend-mode: overlay; }
+.holo-text {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 18px 16px; display: grid; gap: 4px;
+  background: linear-gradient(transparent, rgba(10, 8, 7, 0.85));
+}
+.holo-no { font: 500 11px var(--mono); letter-spacing: 0.25em; text-transform: uppercase; color: var(--glow); }
+.holo-text strong { font: 600 clamp(24px, 2.6vw, 34px)/1.05 var(--display); color: #fff; }
+.holo-text span:last-child { font-size: 12px; color: var(--ink-2); }
+
+/* Artist rows open like drawers. */
+.st-item { border-bottom: 1px solid var(--line); }
+.st-item .st-li { border-bottom: 0; }
+.st-li-play { font-size: 20px; }
+.st-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.st-item.open .st-more { grid-template-rows: 1fr; }
+.st-more-in { overflow: hidden; display: flex; gap: 22px; align-items: flex-end; padding: 0 6px 0 68px; }
+.st-item.open .st-more-in { padding-bottom: 22px; }
+.st-more-in img { width: min(260px, 38vw); aspect-ratio: 1; object-fit: cover; border-radius: 10px; scale: 0.92; opacity: 0; transition: scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s; }
+.st-item.open .st-more-in img { scale: 1; opacity: 1; }
+.st-more-k { font: 12px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 8px; }
+.st-more-g { font: 300 22px/1.3 var(--display); color: var(--ink); margin: 0 0 16px; text-transform: capitalize; }
+.st-item.open .st-li-name { font-style: italic; color: var(--glow); }
+@media (max-width: 720px) {
+  .st-top { grid-template-columns: 1fr; }
+  .holo { max-width: 280px; margin: 0 auto; width: 100%; }
+  .st-more-in { padding-left: 6px; flex-direction: column; align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .holo-card { transform: none; } }
