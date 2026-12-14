@@ -6,6 +6,7 @@ import { useStore, currentTrack } from '../store.js';
 import { spotify } from '../spotify/api.js';
 import { controls } from '../spotify/player.js';
 import { artistsOf, mmss } from '../lib/format.js';
+import { freshQueue } from '../lib/queue.js';
 import { pickImage } from '../three/covers.js';
 
 const ease = (t) => 1 - (1 - t) ** 3;
@@ -70,9 +71,13 @@ export default function Queue() {
         const tw = s.state?.track_window;
         return live && setData({ next: tw?.next_tracks ?? [], recent: [...(tw?.previous_tracks ?? [])].reverse() });
       }
-      const [q, r] = await Promise.all([spotify.queue().catch(() => null), spotify.recent().catch(() => null)]);
-      if (!live) return;
-      setData({ next: q?.queue ?? [], recent: (r?.items ?? []).map((i) => i.track).filter(Boolean) });
+      // Spotify's queue lags behind a song change; freshQueue waits until it's about this song.
+      const [next, r] = await Promise.all([
+        freshQueue(() => spotify.queue(), track?.id, { live: () => live }),
+        spotify.recent().catch(() => null),
+      ]);
+      if (!live || next === null) return;
+      setData({ next, recent: (r?.items ?? []).map((i) => i.track).filter(Boolean) });
     })();
     return () => { live = false; };
   }, [track?.id]); // eslint-disable-line react-hooks/exhaustive-deps

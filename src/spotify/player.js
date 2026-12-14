@@ -3,6 +3,7 @@ import { getAccessToken } from './auth.js';
 import { spotify } from './api.js';
 import { useStore } from '../store.js';
 import { pickDevice, toSdkState } from './remote.js';
+import { readQueue } from '../lib/queue.js';
 
 let loading = null;
 function loadSdk() {
@@ -94,8 +95,11 @@ async function poll() {
   try {
     const p = await spotify.state();
     if (p?.item && p.item.id !== lastTrack) {
-      lastTrack = p.item.id;
-      nextTracks = (await spotify.queue().catch(() => null))?.queue ?? [];
+      // Spotify's queue lags a song change. Until it answers for this song, show nothing and ask
+      // again on the next poll, instead of keeping the last song's queue for good.
+      const q = readQueue(await spotify.queue().catch(() => null), p.item.id);
+      if (q.fresh) lastTrack = p.item.id;
+      nextTracks = q.fresh ? q.next : [];
     }
     const next = toSdkState(p, nextTracks);
     if (next && staleAfterSeek(next)) return;
