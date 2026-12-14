@@ -191,7 +191,7 @@ kbd { font: 11px var(--mono); border: 1px solid var(--line); border-bottom-width
 /* Crate digging */
 .dig { position: absolute; inset: 0; touch-action: none; }
 .dig-canvas { position: absolute !important; inset: 0; }
-.dig-top { position: absolute; left: 24px; right: 24px; top: 18px; display: flex; align-items: center; gap: 22px; pointer-events: none; }
+.dig-top { position: absolute; left: 24px; right: 24px; top: 18px; z-index: 2; display: flex; align-items: center; gap: 22px; pointer-events: none; } /* above .dig-empty, which fills the crate */
 .dig-top > * { pointer-events: auto; }
 .dig-top .cta, .dig-play { margin-left: auto; }
 .dig-play { display: flex; gap: 8px; align-items: center; }
