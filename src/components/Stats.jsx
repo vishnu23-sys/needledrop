@@ -137,14 +137,18 @@ function ArtistList({ artists, onPlay }) {
   );
 }
 
-// The race runs from your oldest taste to your newest (racing bars reel).
+// The race runs from your oldest taste to your newest (racing bars reel), each artist on a fixed row.
 const RACE = [['long_term', 'All time'], ['medium_term', 'Last 6 months'], ['short_term', 'Last 4 weeks']];
 
 /** Your top artists racing from all time to the last 4 weeks. Starts when it scrolls into view. */
 function ArtistRace({ lists, palette }) {
   const el = useRef(), chart = useRef(), timer = useRef();
   const [step, setStep] = useState(-1);
-  const { names, frames } = raceFrames(lists, 8);
+  // Rows stay in one order (where they ended up: the last 4 weeks) so the names hold still; only the bars move.
+  const race = raceFrames(lists, 8);
+  const order = race.names.map((_, i) => i).sort((a, b) => (race.frames.at(-1)?.[b] ?? 0) - (race.frames.at(-1)?.[a] ?? 0));
+  const names = order.map((i) => race.names[i]);
+  const frames = race.frames.map((f) => order.map((i) => f[i]));
   const colors = [palette[0], palette[1], palette[2]].map(toHex).concat(['#e8a54b', '#7d9c8f', '#b56a8a', '#8b7fb8', '#c0582c']);
 
   useLayoutEffect(() => {
@@ -170,10 +174,10 @@ function ArtistRace({ lists, palette }) {
         type: 'category', data: names, inverse: true, max: Math.min(names.length, 8) - 1,
         axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { color: '#f3ece1', fontFamily: 'Space Grotesk', fontSize: 13, width: 130, overflow: 'truncate' },
-        animationDuration: 300, animationDurationUpdate: 300,
+        animation: false,
       },
       series: [{
-        type: 'bar', realtimeSort: true, data: frames[at], barWidth: '62%',
+        type: 'bar', data: frames[at], barWidth: '62%',
         itemStyle: { borderRadius: [0, 6, 6, 0], color: (p) => colors[p.dataIndex % colors.length] },
         label: { show: true, position: 'right', color: '#b9b0a3', fontFamily: 'JetBrains Mono', fontSize: 11, formatter: (p) => (p.value ? '' : 'gone') },
       }],
@@ -194,7 +198,7 @@ function ArtistRace({ lists, palette }) {
   );
 }
 
-/** The holo card as a 750×1050 PNG: photo, rainbow foil, the dark fade and the type, like on screen. */
+/** The #1 card as a 750×1050 PNG: the photo, a dark fade and the type, like on screen. */
 async function holoPng(artist, label) {
   const W = 750, H = 1050, c = document.createElement('canvas');
   c.width = W; c.height = H;
@@ -210,21 +214,6 @@ async function holoPng(artist, label) {
       g.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k);
     } catch { /* no photo: the foil and type still make a card */ }
   }
-  // Foil: rainbow bands dodged into the photo, fading in from the top third.
-  const foil = document.createElement('canvas'); foil.width = W; foil.height = H;
-  const f = foil.getContext('2d');
-  const band = f.createLinearGradient(0, 0, W, H * 0.6);
-  ['#ff6fa8', '#ffd36e', '#6ff3c0', '#6ec4ff', '#c46fff', '#ff6fa8', '#ffd36e', '#6ff3c0'].forEach((col, i, a) => band.addColorStop(i / (a.length - 1), col));
-  f.fillStyle = band; f.fillRect(0, 0, W, H);
-  f.globalCompositeOperation = 'destination-in';
-  const mask = f.createLinearGradient(0, H * 0.1, 0, H * 0.45);
-  mask.addColorStop(0, 'rgba(0,0,0,0)'); mask.addColorStop(1, 'rgba(0,0,0,1)');
-  f.fillStyle = mask; f.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = 'color-dodge'; g.globalAlpha = 0.55; g.drawImage(foil, 0, 0);
-  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-  const glare = g.createRadialGradient(W * 0.3, H * 0.25, 0, W * 0.3, H * 0.25, W * 0.7);
-  glare.addColorStop(0, 'rgba(255,255,255,0.22)'); glare.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = glare; g.fillRect(0, 0, W, H);
   const fade = g.createLinearGradient(0, H * 0.55, 0, H);
   fade.addColorStop(0, 'rgba(10,8,7,0)'); fade.addColorStop(1, 'rgba(10,8,7,0.9)');
   g.fillStyle = fade; g.fillRect(0, 0, W, H);
@@ -244,7 +233,7 @@ async function holoPng(artist, label) {
   });
 }
 
-/** Your #1 artist as a holographic trading card: it tilts towards the pointer and the foil shifts. */
+/** Your #1 artist as a card with their photo. It tilts a little towards the pointer. */
 function HoloCard({ artist, label }) {
   const card = useRef();
   const toast = useStore((s) => s.toast);
@@ -266,21 +255,19 @@ function HoloCard({ artist, label }) {
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
     card.current.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
     card.current.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-    card.current.style.setProperty('--rx', `${((x - 0.5) * 22).toFixed(2)}deg`);
-    card.current.style.setProperty('--ry', `${((0.5 - y) * 22).toFixed(2)}deg`);
+    card.current.style.setProperty('--rx', `${((x - 0.5) * 12).toFixed(2)}deg`);
+    card.current.style.setProperty('--ry', `${((0.5 - y) * 12).toFixed(2)}deg`);
   };
   const leave = () => { for (const k of ['--mx', '--my', '--rx', '--ry']) card.current.style.removeProperty(k); };
   return (
     <div className="holo" onPointerMove={move} onPointerLeave={leave}>
       <div className="holo-card" ref={card}>
         <img src={pickImage(artist.images)} alt="" />
-        <div className="holo-foil" />
         <div className="holo-text">
           <span className="holo-no">No. 1</span>
           <strong>{artist.name}</strong>
           <span>{label}{artist.genres?.[0] ? ` · ${artist.genres[0]}` : ''}</span>
         </div>
-        <div className="holo-glare" />
       </div>
       <button className="ghost holo-save" onClick={save} disabled={saving}>{saving ? 'Making it…' : 'Save card'}</button>
     </div>
