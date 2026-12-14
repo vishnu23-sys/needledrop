@@ -60,15 +60,20 @@ export function peakPhrase(hist) {
 }
 
 /**
- * Data for the racing bar chart: one frame per period (lists of artists, best first). An artist scores
- * (list length - rank) in a period and 0 where they're missing. Only artists in the top `keep` of
- * some period run, so the race stays readable.
+ * Data for the racing bar chart: for each period (lists of artists, best first), that period's own
+ * top `keep`, each with how they moved since the period before (▲2, ▼1, – for no change, "new" if
+ * they weren't in its top `keep`) and a colour slot that stays the same for them in every period.
  */
-export function raceFrames(lists, keep = 8) {
-  const ls = lists.map((l) => l ?? []);
-  const runners = new Map();
-  for (const l of ls) for (const x of l.slice(0, keep)) if (!runners.has(x.id)) runners.set(x.id, x.name);
-  const ids = [...runners.keys()];
-  const frames = ls.map((l) => ids.map((id) => { const i = l.findIndex((x) => x.id === id); return i < 0 ? 0 : l.length - i; }));
-  return { names: ids.map((id) => runners.get(id)), frames };
+export function raceSteps(lists, keep = 8) {
+  const slots = new Map();
+  const tops = lists.map((l) => (l ?? []).slice(0, keep));
+  for (const t of tops) for (const x of t) if (!slots.has(x.id)) slots.set(x.id, slots.size);
+  return tops.map((top, p) => top.map((x, i) => {
+    let move = '';
+    if (p > 0) {
+      const was = tops[p - 1].findIndex((y) => y.id === x.id);
+      move = was < 0 ? 'new' : was > i ? `▲${was - i}` : was < i ? `▼${i - was}` : '–';
+    }
+    return { id: x.id, name: x.name, move, slot: slots.get(x.id) };
+  }));
 }

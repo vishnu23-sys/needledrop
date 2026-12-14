@@ -9,7 +9,7 @@ import { CanvasRenderer } from 'echarts/renderers';
 import { useStore } from '../store.js';
 import { spotify } from '../spotify/api.js';
 import { demoStats } from '../demo.js';
-import { artistMix, decades, genreMix, hourHistogram, peakPhrase, raceFrames } from '../lib/stats.js';
+import { artistMix, decades, genreMix, hourHistogram, peakPhrase, raceSteps } from '../lib/stats.js';
 import { artistsOf } from '../lib/format.js';
 import { pickImage } from '../three/covers.js';
 import { playTrack } from '../library.js';
@@ -144,11 +144,9 @@ const RACE = [['long_term', 'All time'], ['medium_term', 'Last 6 months'], ['sho
 function ArtistRace({ lists, palette }) {
   const el = useRef(), chart = useRef(), timer = useRef();
   const [step, setStep] = useState(-1);
-  // Rows stay in one order (where they ended up: the last 4 weeks) so the names hold still; only the bars move.
-  const race = raceFrames(lists, 8);
-  const order = race.names.map((_, i) => i).sort((a, b) => (race.frames.at(-1)?.[b] ?? 0) - (race.frames.at(-1)?.[a] ?? 0));
-  const names = order.map((i) => race.names[i]);
-  const frames = race.frames.map((f) => order.map((i) => f[i]));
+  // Each period shows its own top 8. Names swap in place (nothing slides); an artist keeps one colour.
+  const steps = raceSteps(lists, 8);
+  const key = steps.map((t) => t.map((r) => r.id).join(',')).join('|');
   const colors = [palette[0], palette[1], palette[2]].map(toHex).concat(['#e8a54b', '#7d9c8f', '#b56a8a', '#8b7fb8', '#c0582c']);
 
   useLayoutEffect(() => {
@@ -163,35 +161,39 @@ function ArtistRace({ lists, palette }) {
 
   useEffect(() => {
     const c = chart.current;
-    if (!c || step < 0 || !names.length) return undefined;
+    if (!c || step < 0 || !steps.some((t) => t.length)) return undefined;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const at = still ? frames.length - 1 : Math.min(step, frames.length - 1);
+    const at = still ? steps.length - 1 : Math.min(step, steps.length - 1);
+    const top = steps[at];
+    c.clear(); // a fresh chart each period: the new names appear and the bars grow in from the left
     c.setOption({
-      animationDuration: 0, animationDurationUpdate: still ? 0 : 1600, animationEasing: 'linear', animationEasingUpdate: 'cubicInOut',
-      grid: { left: 8, right: 30, top: 6, bottom: 6, containLabel: true },
+      animationDuration: still ? 0 : 900, animationEasing: 'cubicOut', animationDelay: (i) => i * 70,
+      grid: { left: 8, right: 48, top: 6, bottom: 6, containLabel: true },
       xAxis: { type: 'value', max: 'dataMax', show: false },
       yAxis: {
-        type: 'category', data: names, inverse: true, max: Math.min(names.length, 8) - 1,
+        type: 'category', data: top.map((r) => r.name), inverse: true, max: 7,
         axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { color: '#f3ece1', fontFamily: 'Space Grotesk', fontSize: 13, width: 130, overflow: 'truncate' },
         animation: false,
       },
       series: [{
-        type: 'bar', data: frames[at], barWidth: '62%',
-        itemStyle: { borderRadius: [0, 6, 6, 0], color: (p) => colors[p.dataIndex % colors.length] },
-        label: { show: true, position: 'right', color: '#b9b0a3', fontFamily: 'JetBrains Mono', fontSize: 11, formatter: (p) => (p.value ? '' : frames.slice(0, at).some((fr) => fr[p.dataIndex]) ? 'dropped out' : 'not yet') },
+        type: 'bar', barWidth: '62%',
+        data: top.map((r, i) => ({ value: 8 - i, itemStyle: { color: colors[r.slot % colors.length] } })),
+        itemStyle: { borderRadius: [0, 6, 6, 0] },
+        label: { show: true, position: 'right', fontFamily: 'JetBrains Mono', fontSize: 11, formatter: (p) => top[p.dataIndex].move,
+          color: '#b9b0a3' },
       }],
       graphic: [{ type: 'text', right: 36, bottom: 18, style: { text: RACE[at][1], font: '300 30px Fraunces, serif', fill: 'rgba(243,236,225,0.35)' } }],
     });
-    if (!still && step < frames.length - 1) timer.current = setTimeout(() => setStep(step + 1), 2300);
+    if (!still && step < steps.length - 1) timer.current = setTimeout(() => setStep(step + 1), 2600);
     return () => clearTimeout(timer.current);
-  }, [step, names.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [step, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="st-card st-race">
       <div className="st-race-top">
-        <div><h3>How your top artists moved</h3><p className="st-sub">All time, then the last 6 months, then the last 4 weeks</p></div>
-        <button className="ghost" onClick={() => { chart.current?.clear(); setStep(0); }} disabled={step < frames.length - 1}>Replay</button>
+        <div><h3>How your top artists moved</h3><p className="st-sub">Your top 8 for all time, then the last 6 months, then the last 4 weeks. ▲▼ is the move since the one before.</p></div>
+        <button className="ghost" onClick={() => { chart.current?.clear(); setStep(0); }} disabled={step < steps.length - 1}>Replay</button>
       </div>
       <div ref={el} className="st-chart race" />
     </div>
