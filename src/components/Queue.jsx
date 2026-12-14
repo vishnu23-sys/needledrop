@@ -6,7 +6,7 @@ import { useStore, currentTrack } from '../store.js';
 import { spotify } from '../spotify/api.js';
 import { controls } from '../spotify/player.js';
 import { artistsOf, mmss } from '../lib/format.js';
-import { freshQueue } from '../lib/queue.js';
+import { freshQueue, playRequest } from '../lib/queue.js';
 import { pickImage } from '../three/covers.js';
 
 const ease = (t) => 1 - (1 - t) ** 3;
@@ -69,7 +69,7 @@ export default function Queue() {
     (async () => {
       if (s.demo) {
         const tw = s.state?.track_window;
-        return live && setData({ next: tw?.next_tracks ?? [], recent: [...(tw?.previous_tracks ?? [])].reverse() });
+        return live && setData({ next: tw?.next_tracks ?? [], recent: [...(tw?.previous_tracks ?? [])].reverse().map((t) => ({ track: t, from: null })) });
       }
       // Spotify's queue lags behind a song change; freshQueue waits until it's about this song.
       const [next, r] = await Promise.all([
@@ -77,16 +77,16 @@ export default function Queue() {
         spotify.recent().catch(() => null),
       ]);
       if (!live || next === null) return;
-      setData({ next, recent: (r?.items ?? []).map((i) => i.track).filter(Boolean) });
+      // Each just-played song keeps where it was played, so tapping it plays it there.
+      setData({ next, recent: (r?.items ?? []).filter((i) => i.track).map((i) => ({ track: i.track, from: i.context?.uri ?? null })) });
     })();
     return () => { live = false; };
   }, [track?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const context = s.state?.context?.uri;
-  const play = (t) => {
+  const play = (t, where = { current: context }) => {
     if (s.demo) return s.sdk.load([t, ...data.next.filter((x) => x.id !== t.id)], 0, null);
-    if (context && context.includes('playlist')) return controls.play({ context, offset: t.uri }).catch((e) => s.toast(e.message));
-    return controls.play({ uris: [t.uri] }).catch((e) => s.toast(e.message));
+    return controls.play(playRequest(t, where)).catch((e) => s.toast(e.message));
   };
 
   return (
@@ -112,7 +112,7 @@ export default function Queue() {
         {data.next.length === 0 && <p className="q-empty">Nothing queued. Press Q on a record while digging to add it.</p>}
         {data.next.map((t, i) => <Row key={`n${i}-${t.id}`} track={t} label={i === 0 ? 'next' : `+${i}`} onPlay={() => play(t)} />)}
         {data.recent.length > 0 && <h3>Just played</h3>}
-        {data.recent.map((t, i) => <Row key={`r${i}-${t.id}`} track={t} label="played" onPlay={() => play(t)} />)}
+        {data.recent.map(({ track: t, from }, i) => <Row key={`r${i}-${t.id}`} track={t} label="played" onPlay={() => play(t, { current: context, from })} />)}
         <div className="q-spacer" />
       </div>
     </div>

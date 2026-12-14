@@ -31,3 +31,17 @@ export async function freshQueue(fetchQueue, currentId, { wait = sleep, live = (
   return [];
 }
 
+// Only playlists and albums can start "at this song" (an offset); anything else plays the song alone.
+const hasTracks = (uri) => /^spotify:(playlist|album):/.test(uri ?? '') || /:playlist:/.test(uri ?? '');
+
+/**
+ * What to ask Spotify to play when a queue row is tapped.
+ * Up-next rows: `{ current }`, the playlist or album playing now.
+ * Just-played rows: also `{ from }`, where that song was played (Spotify's recently-played context).
+ * A just-played song is usually not in the current playlist, and Spotify answers an offset it can't
+ * find by starting the playlist from the top, so those play from their own context, or alone.
+ */
+export function playRequest(track, opts = {}) {
+  const where = 'from' in opts ? opts.from : opts.current;
+  return hasTracks(where) ? { context: where, offset: track.uri } : { uris: [track.uri] };
+}
