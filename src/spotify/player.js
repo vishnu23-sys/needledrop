@@ -1,9 +1,10 @@
 // Spotify Web Playback SDK: makes this browser tab a Spotify device you can play to.
 import { getAccessToken } from './auth.js';
 import { spotify } from './api.js';
-import { useStore } from '../store.js';
+import { useStore, positionNow } from '../store.js';
 import { pickDevice, toSdkState } from './remote.js';
 import { readQueue } from '../lib/queue.js';
+import { prevAction } from '../lib/prev.js';
 
 let loading = null;
 function loadSdk() {
@@ -138,7 +139,19 @@ export const controls = {
     ? remoteDo(async () => (useStore.getState().state?.paused === false ? spotify.pause(await ensureHere()) : spotify.resume(await ensureHere())))()
     : useStore.getState().sdk?.togglePlay()),
   next: () => (isRemote() ? remoteDo(async () => spotify.next(await ensureHere()))() : useStore.getState().sdk?.nextTrack()),
-  prev: () => (isRemote() ? remoteDo(async () => spotify.previous(await ensureHere()))() : useStore.getState().sdk?.previousTrack()),
+  // ⏮ restarts the song unless you're in its first 3 seconds; then it goes back a song. The first
+  // song of a playlist or queue restarts. (Spotify's own previous always jumps back a song.)
+  prev: () => {
+    const s = useStore.getState();
+    const before = isRemote() ? null : (s.state?.track_window?.previous_tracks?.length ?? null); // remote mode can't see them
+    if (prevAction(positionNow(s), before) === 'restart') return controls.seek(0);
+    if (!isRemote()) return s.sdk?.previousTrack();
+    return remoteDo(async () => {
+      const id = await ensureHere();
+      // At the first song Spotify may refuse to go back: start the song over instead.
+      try { await spotify.previous(id); } catch { optimisticSeek(0); await spotify.seek(0, id); }
+    })();
+  },
   seek: (ms) => {
     const at = Math.max(0, Math.round(ms));
     optimisticSeek(at);
