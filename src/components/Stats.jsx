@@ -194,9 +194,73 @@ function ArtistRace({ lists, palette }) {
   );
 }
 
+/** The holo card as a 750×1050 PNG: photo, rainbow foil, the dark fade and the type, like on screen. */
+async function holoPng(artist, label) {
+  const W = 750, H = 1050, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  await document.fonts.load('600 80px Fraunces').catch(() => {});
+  g.beginPath(); g.roundRect(0, 0, W, H, 44); g.clip();
+  g.fillStyle = '#1a1411'; g.fillRect(0, 0, W, H);
+  const src = pickImage(artist.images);
+  if (src) {
+    try {
+      const img = await new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
+      const k = Math.max(W / img.width, H / img.height);
+      g.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k);
+    } catch { /* no photo: the foil and type still make a card */ }
+  }
+  // Foil: rainbow bands dodged into the photo, fading in from the top third.
+  const foil = document.createElement('canvas'); foil.width = W; foil.height = H;
+  const f = foil.getContext('2d');
+  const band = f.createLinearGradient(0, 0, W, H * 0.6);
+  ['#ff6fa8', '#ffd36e', '#6ff3c0', '#6ec4ff', '#c46fff', '#ff6fa8', '#ffd36e', '#6ff3c0'].forEach((col, i, a) => band.addColorStop(i / (a.length - 1), col));
+  f.fillStyle = band; f.fillRect(0, 0, W, H);
+  f.globalCompositeOperation = 'destination-in';
+  const mask = f.createLinearGradient(0, H * 0.1, 0, H * 0.45);
+  mask.addColorStop(0, 'rgba(0,0,0,0)'); mask.addColorStop(1, 'rgba(0,0,0,1)');
+  f.fillStyle = mask; f.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'color-dodge'; g.globalAlpha = 0.55; g.drawImage(foil, 0, 0);
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  const glare = g.createRadialGradient(W * 0.3, H * 0.25, 0, W * 0.3, H * 0.25, W * 0.7);
+  glare.addColorStop(0, 'rgba(255,255,255,0.22)'); glare.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = glare; g.fillRect(0, 0, W, H);
+  const fade = g.createLinearGradient(0, H * 0.55, 0, H);
+  fade.addColorStop(0, 'rgba(10,8,7,0)'); fade.addColorStop(1, 'rgba(10,8,7,0.9)');
+  g.fillStyle = fade; g.fillRect(0, 0, W, H);
+  // Type
+  g.fillStyle = '#e8a54b'; g.font = '500 26px "JetBrains Mono", monospace';
+  g.fillText('N O .  1', 48, H - 200);
+  g.fillStyle = '#fff'; let size = 84;
+  do { g.font = `600 ${size}px Fraunces, Georgia, serif`; size -= 4; } while (g.measureText(artist.name).width > W - 96 && size > 36);
+  g.fillText(artist.name, 48, H - 112);
+  g.fillStyle = 'rgba(243,236,225,0.75)'; g.font = '400 28px "Space Grotesk", sans-serif';
+  g.fillText(`${label}${artist.genres?.[0] ? ` · ${artist.genres[0]}` : ''}`, 48, H - 62);
+  g.font = '500 20px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(243,236,225,0.45)'; g.textAlign = 'right';
+  g.fillText('NEEDLEDROP', W - 44, 62);
+  g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 3; g.beginPath(); g.roundRect(1.5, 1.5, W - 3, H - 3, 43); g.stroke();
+  return new Promise((ok, no) => {
+    try { c.toBlob((b) => (b ? ok(b) : no(new Error('empty'))), 'image/png'); } catch (e) { no(e); } // a photo without CORS taints the canvas
+  });
+}
+
 /** Your #1 artist as a holographic trading card: it tilts towards the pointer and the foil shifts. */
 function HoloCard({ artist, label }) {
   const card = useRef();
+  const toast = useStore((s) => s.toast);
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const url = URL.createObjectURL(await holoPng(artist, label));
+      const a = document.createElement('a');
+      a.href = url; a.download = `needledrop-no1-${artist.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('Saved the card to your downloads');
+    } catch { toast('Couldn’t make the card image this time'); }
+    setSaving(false);
+  };
   const move = (e) => {
     const r = card.current.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
@@ -218,6 +282,7 @@ function HoloCard({ artist, label }) {
         </div>
         <div className="holo-glare" />
       </div>
+      <button className="ghost holo-save" onClick={save} disabled={saving}>{saving ? 'Making it…' : 'Save card'}</button>
     </div>
   );
 }

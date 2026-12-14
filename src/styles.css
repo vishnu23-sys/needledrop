@@ -610,3 +610,5 @@ html.cursor-seen .cursor-ring.text, html.cursor-seen .cursor-dot.off { opacity: 
   .st-more-in { padding-left: 6px; flex-direction: column; align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { .holo-card { transform: none; } }
+.holo { gap: 12px; align-content: start; }
+.holo-save { justify-self: center; }
