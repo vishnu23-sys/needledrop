@@ -11,6 +11,7 @@ import { mulberry32 } from '../lib/random.js';
 import MapMaterial from '../three/MapMaterial.jsx';
 import { useRecords } from '../hooks/useRecords.js';
 import { artistsOf } from '../lib/format.js';
+import { Lamps, AisleEnd, useNamePlate } from '../three/RoomDecor.jsx';
 
 const ROW = 2.3;        // distance between rows of crates
 const SIDE_X = 1.6;     // how far crates sit from the middle of the aisle
@@ -37,6 +38,8 @@ function Sleeve({ tex, color, position, rotation }) {
 }
 
 function Crate({ crate, index, near, hover, onHover, onOpen }) {
+  const count = spotify.countOf(crate);
+  const plate = useNamePlate(crate.name, crate.owned === false ? 'followed · play only' : count ? `${count} records` : '');
   const { position, rotation } = crateLayout(index);
   const cover = useCover(pickImage(crate.images), near);
   const printed = useMemo(() => (crate.liked ? printedSleeve('Liked Songs', 350) : null), [crate.liked]);
@@ -44,7 +47,14 @@ function Crate({ crate, index, near, hover, onHover, onOpen }) {
   const wood = woodTexture();
   const backs = useMemo(() => {
     const r = mulberry32(index * 31 + 7);
-    return Array.from({ length: 5 }, () => new THREE.Color().setHSL(r(), 0.25 + r() * 0.3, 0.25 + r() * 0.25));
+    // Each record behind the front one leans a little differently, so their tops fan out.
+    return Array.from({ length: 6 }, (_, i) => ({
+      color: new THREE.Color().setHSL(r(), 0.25 + r() * 0.3, 0.25 + r() * 0.25),
+      y: 0.55 + i * 0.022 + r() * 0.03,
+      tilt: -0.34 + i * 0.045 + (r() - 0.5) * 0.08,
+      x: (r() - 0.5) * 0.05,
+      roll: (r() - 0.5) * 0.05,
+    }));
   }, [index]);
 
   useFrame((_, dt) => {
@@ -73,33 +83,20 @@ function Crate({ crate, index, near, hover, onHover, onOpen }) {
       {plank([W / 2, H / 2, 0], [0.05, H, D])}
       {plank([0, H / 2, -D / 2], [W, H, 0.05])}
       {plank([0, H * 0.3, D / 2], [W, H * 0.6, 0.05])}
-      {backs.map((c, i) => (
-        <Sleeve key={i} color={c} position={[0, 0.58, -0.4 + i * 0.12]} rotation={[-0.22, 0, 0]} />
+      {backs.map((b, i) => (
+        <Sleeve key={i} color={b.color} position={[b.x, b.y, -0.42 + i * 0.1]} rotation={[b.tilt, 0, b.roll]} />
       ))}
+      {plate && (
+        <mesh position={[0, H * 0.3, D / 2 + 0.028]}>
+          <planeGeometry args={[0.96, 0.3]} />
+          <meshStandardMaterial map={plate} transparent roughness={0.9} depthWrite={false} />
+        </mesh>
+      )}
       <group ref={front} position={[0, 0.18, 0.33]}>
-        <Sleeve tex={cover ?? printed} color={backs[0]} position={[0, 0.4, 0]} rotation={[0, 0, 0]} />
+        <Sleeve tex={cover ?? printed} color={backs[0].color} position={[0, 0.4, 0]} rotation={[0, 0, 0]} />
       </group>
     </group>
   );
-}
-
-// Positions the DOM name labels over their crates each frame (plain DOM, no nested React roots).
-const anchor = new THREE.Vector3();
-function LabelProjector({ count, labels, walk }) {
-  useFrame(({ camera, size }) => {
-    for (let i = 0; i < count; i++) {
-      const el = labels.current[i];
-      if (!el) continue;
-      const { position, row } = crateLayout(i);
-      const ahead = row - walk.current.pos;
-      anchor.set(position[0] * 0.92, 1.38, position[2] + 0.1).project(camera);
-      const visible = anchor.z < 1 && ahead > -0.6 && ahead < 1.7; // just this row and the next
-      const far = Math.min(1, Math.max(0, ahead));
-      el.style.opacity = visible ? String(Math.max(0, Math.min(1, 1.15 - Math.abs(ahead) * 0.6))) : '0';
-      el.style.transform = `translate(-50%, -100%) translate(${((anchor.x + 1) / 2) * size.width}px, ${((1 - anchor.y) / 2) * size.height}px) scale(${1 - far * 0.3})`;
-    }
-  });
-  return null;
 }
 
 function Rig({ rows, walk }) {
@@ -108,27 +105,12 @@ function Rig({ rows, walk }) {
     const w = walk.current;
     w.pos += (w.target - w.pos) * (1 - Math.exp(-dt * 4));
     const z = 3.4 - w.pos * ROW;
+    // Nearing the end of the aisle, look up from the crates to the counter and its neon sign.
+    const end = Math.min(1, Math.max(0, 1 - (rows - 1 - w.pos) / 1.5));
     camera.position.set(pointer.x * 0.35, 1.7 + pointer.y * 0.15, z);
-    camera.lookAt(pointer.x * 0.6, 0.35, z - 3.6);
+    camera.lookAt(pointer.x * 0.6, 0.35 + end * end * 0.75, z - 3.6);
   });
   return null;
-}
-
-function Lights({ walk }) {
-  const a = useRef(), b = useRef();
-  useFrame(() => {
-    const z = 3.4 - walk.current.pos * ROW;
-    a.current.position.set(0, 2.6, z - 2.2);
-    b.current.position.set(0, 2.6, z - 6);
-  });
-  return (
-    <>
-      <ambientLight intensity={0.35} />
-      <hemisphereLight args={['#ffd9a8', '#1a120c', 0.5]} />
-      <pointLight ref={a} intensity={14} distance={9} decay={1.6} color="#ffc98a" castShadow />
-      <pointLight ref={b} intensity={9} distance={9} decay={1.6} color="#ffb070" />
-    </>
-  );
 }
 
 function Floor({ length }) {
@@ -185,7 +167,6 @@ export default function RecordRoom() {
   const walk = useRef({ pos: 0, target: 0 });
   const [row, setRow] = useState(0);
   const [hovered, setHovered] = useState(null);
-  const labels = useRef([]);
   const rows = crates ? Math.ceil(crates.length / 2) : 1;
 
   useEffect(() => { loadCrates().then(setCrates).catch((e) => toast(`Couldn’t load your playlists: ${e.message}`)); }, [toast]);
@@ -229,24 +210,13 @@ export default function RecordRoom() {
         <color attach="background" args={['#0d0b0a']} />
         <fog attach="fog" args={['#0d0b0a', 5, 16]} />
         <Rig rows={rows} walk={walk} />
-        <Lights walk={walk} />
+        <Lamps rows={rows} walk={walk} row={row} />
         <Floor length={rows * ROW} />
+        <AisleEnd length={rows * ROW} />
         {crates?.map((c, i) => (
           <Crate key={c.id} crate={c} index={i} near={Math.abs(crateLayout(i).row - row) < 4} hover={hovered === i} onHover={setHovered} onOpen={open} />
         ))}
-        <LabelProjector count={crates?.length ?? 0} labels={labels} walk={walk} />
       </Canvas>
-      <div className="room-labels" aria-hidden="true">
-        {crates?.map((c, i) => {
-          const count = spotify.countOf(c);
-          return (
-            <div key={c.id} ref={(el) => { labels.current[i] = el; }} className={`crate-label ${hovered === i ? 'on' : ''}`} style={{ opacity: 0 }}>
-              <strong>{c.name}</strong>
-              <span>{c.owned === false ? 'followed · play only' : count ? `${count} records` : 'records'}</span>
-            </div>
-          );
-        })}
-      </div>
       <RoomPeek crate={hovered != null ? crates?.[hovered] : null} side={hovered != null ? crateLayout(hovered).side : 1} />
       <div className="room-hud">
         <p className="eyebrow">Your record room</p>
