@@ -179,7 +179,7 @@ function ArtistRace({ lists, palette }) {
       series: [{
         type: 'bar', data: frames[at], barWidth: '62%',
         itemStyle: { borderRadius: [0, 6, 6, 0], color: (p) => colors[p.dataIndex % colors.length] },
-        label: { show: true, position: 'right', color: '#b9b0a3', fontFamily: 'JetBrains Mono', fontSize: 11, formatter: (p) => (p.value ? '' : 'gone') },
+        label: { show: true, position: 'right', color: '#b9b0a3', fontFamily: 'JetBrains Mono', fontSize: 11, formatter: (p) => (p.value ? '' : frames.slice(0, at).some((fr) => fr[p.dataIndex]) ? 'dropped out' : 'not yet') },
       }],
       graphic: [{ type: 'text', right: 36, bottom: 18, style: { text: RACE[at][1], font: '300 30px Fraunces, serif', fill: 'rgba(243,236,225,0.35)' } }],
     });
