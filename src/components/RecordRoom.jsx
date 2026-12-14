@@ -12,6 +12,7 @@ import MapMaterial from '../three/MapMaterial.jsx';
 import { useRecords } from '../hooks/useRecords.js';
 import { artistsOf } from '../lib/format.js';
 import { Lamps, AisleEnd, useNamePlate } from '../three/RoomDecor.jsx';
+import { hoverCursor } from '../lib/cursor.js';
 
 const ROW = 2.3;        // distance between rows of crates
 const SIDE_X = 1.6;     // how far crates sit from the middle of the aisle
@@ -75,8 +76,8 @@ function Crate({ crate, index, near, hover, onHover, onOpen }) {
       position={position}
       rotation={rotation}
       onClick={(e) => { e.stopPropagation(); onOpen(crate); }}
-      onPointerOver={(e) => { e.stopPropagation(); onHover(index); document.body.style.cursor = 'pointer'; }}
-      onPointerOut={() => { onHover(null); document.body.style.cursor = ''; }}
+      onPointerOver={(e) => { e.stopPropagation(); onHover(index); hoverCursor('Dig'); }}
+      onPointerOut={() => { onHover(null); hoverCursor(null); }}
     >
       {plank([0, 0.03, 0], [W, 0.06, D])}
       {plank([-W / 2, H / 2, 0], [0.05, H, D])}

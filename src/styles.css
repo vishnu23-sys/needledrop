@@ -538,3 +538,21 @@ a.s-name:hover { text-decoration: underline; }
 .ribbon-caption strong { font: 400 20px var(--display); color: var(--ink); }
 .ribbon-caption.on span { color: var(--ink-2); }
 .st-row-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The custom cursor (Cursor.jsx). Mouse and trackpad only; touch keeps the system one. */
+html.has-cursor, html.has-cursor * { cursor: none !important; }
+html.has-cursor input:not([type="range"]):not([type="checkbox"]), html.has-cursor textarea { cursor: text !important; }
+.cursor-ring, .cursor-dot { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 10000; opacity: 0; will-change: transform; }
+html.cursor-seen .cursor-ring, html.cursor-seen .cursor-dot { opacity: 1; }
+.cursor-dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--glow); transition: opacity 0.2s; }
+.cursor-ring {
+  display: grid; place-items: center; box-sizing: border-box;
+  border: 1px solid rgba(243, 234, 220, 0.5); border-radius: 50%;
+  transition: opacity 0.2s, background-color 0.25s, border-color 0.25s, border-radius 0.25s;
+}
+.cursor-ring.hover { border-color: var(--glow); background: rgba(232, 165, 75, 0.1); }
+.cursor-ring.mag { border-color: rgba(232, 165, 75, 0.65); background: rgba(232, 165, 75, 0.07); }
+.cursor-ring.label { border-color: transparent; background: var(--glow); box-shadow: 0 6px 24px rgba(232, 120, 60, 0.35); }
+.cursor-ring span { font: 500 10px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #1a0f08; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
+.cursor-ring.label span { opacity: 1; }
+html.cursor-seen .cursor-ring.text, html.cursor-seen .cursor-dot.off { opacity: 0; }

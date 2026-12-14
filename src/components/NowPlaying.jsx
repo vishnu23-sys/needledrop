@@ -16,6 +16,7 @@ import { toHex } from '../lib/palette.js';
 import MapMaterial from '../three/MapMaterial.jsx';
 import Aurora from './Aurora.jsx';
 import ShareCard, { makeCard } from './ShareCard.jsx';
+import { hoverCursor } from '../lib/cursor.js';
 
 const SIZE = 3;            // sleeve width/height
 const R = 1.42;            // record radius
@@ -227,7 +228,7 @@ function Turntable({ track, palette, flipped, onFlip }) {
   });
 
   const paper = '#e9e0d0';
-  const flip = { onClick: (e) => { e.stopPropagation(); onFlip(); }, onPointerOver: () => (document.body.style.cursor = 'pointer'), onPointerOut: () => (document.body.style.cursor = '') };
+  const flip = { onClick: (e) => { e.stopPropagation(); onFlip(); }, onPointerOver: () => hoverCursor('Flip'), onPointerOut: () => hoverCursor(null) };
   const GAP = 0.022; // half the sleeve's thickness; the record sits in the middle
   return (
     <group ref={group}>

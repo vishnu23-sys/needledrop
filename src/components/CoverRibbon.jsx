@@ -6,6 +6,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { useCover, pickImage } from '../three/covers.js';
 import MapMaterial from '../three/MapMaterial.jsx';
 import { artistsOf } from '../lib/format.js';
+import { hoverCursor } from '../lib/cursor.js';
 
 const GAP = 1.1;     // space between covers along the ribbon (nearly touching, like one strip)
 const DRIFT = 0.32;  // units per second when left alone
@@ -33,8 +34,8 @@ function Card({ track, index, count, flow, hovered, setHovered, onPick }) {
   });
   return (
     <group ref={ref}
-      onPointerOver={(e) => { e.stopPropagation(); setHovered(index); document.body.style.cursor = 'pointer'; }}
-      onPointerOut={() => { setHovered((h) => (h === index ? null : h)); document.body.style.cursor = ''; }}
+      onPointerOver={(e) => { e.stopPropagation(); setHovered(index); hoverCursor('Play'); }}
+      onPointerOut={() => { setHovered((h) => (h === index ? null : h)); hoverCursor(null); }}
       onClick={(e) => { e.stopPropagation(); if (!flow.current.dragged) onPick(track); }}>
       <mesh>
         <planeGeometry args={[1, 1]} />
