@@ -3,7 +3,7 @@ import { useStore } from './store.js';
 import { api, spotify } from './spotify/api.js';
 import { controls } from './spotify/player.js';
 import { demoLibrary } from './demo.js';
-import { isPlayable, sameTrack } from './lib/format.js';
+import { isPlayable, judgeStart } from './lib/format.js';
 import { ownership } from './lib/ownership.js';
 import { shuffled } from './lib/shuffle.js';
 
@@ -43,6 +43,7 @@ export async function loadRecords(crate) {
 export async function playCrate(crate, tracks, start = 0, { exact = true } = {}) {
   if (!exact) { const i = tracks.findIndex((t, k) => k >= start && isPlayable(t)); if (i >= 0) start = i; }
   const s = useStore.getState();
+  const before = playingNow();
   if (s.state?.context?.uri !== crate.uri || !crate.uri) s.fire('tunnel'); // a new crate: warp to it
   if (s.demo) return s.sdk.load(tracks, start, crate.uri);
   const first = tracks[start];
@@ -50,27 +51,34 @@ export async function playCrate(crate, tracks, start = 0, { exact = true } = {})
   if (crate.uri) await controls.play({ context: crate.uri, offset: first?.uri });
   // Liked Songs has no context uri: send the songs themselves, minus ones Spotify would skip anyway.
   else await controls.play({ uris: tracks.slice(start).filter(isPlayable).slice(0, 100).map((t) => t.uri), offset: 0 });
-  if (first) confirmStart(first);
+  if (first) confirmStart(first, before);
 }
 
+/** The song playing right now, read before asking Spotify for another one. */
+const playingNow = () => useStore.getState().state?.track_window?.current_track ?? null;
+
 /** If Spotify starts a different song than the one you picked, say so instead of failing silently. */
-function confirmStart(asked) {
+function confirmStart(asked, before) {
   const started = performance.now();
   const stop = useStore.subscribe((s) => {
     const now = s.state?.track_window?.current_track;
     if (!now || s.stateAt < started) return;
+    // The first reports can still be the song from before: Spotify hasn't switched yet. Not a skip.
+    const verdict = judgeStart(asked, before, now);
+    if (verdict === 'wait') return;
     stop(); clearTimeout(t);
-    if (!sameTrack(asked, now)) s.toast(`Spotify skipped “${asked.name}” and started “${now.name}” instead. It may not be playable on your account.`);
+    if (verdict === 'skipped') s.toast(`Spotify skipped “${asked.name}” and started “${now.name}” instead. It may not be playable on your account.`);
   });
   const t = setTimeout(stop, 5000);
 }
 
 export async function playTrack(track) {
   const s = useStore.getState();
+  const before = playingNow();
   if (s.demo) return s.sdk.load([track], 0, null);
   if (!isPlayable(track)) throw new Error(`Spotify can’t play “${track.name}” on your account (not available in your region).`);
   await controls.play({ uris: [track.uri] });
-  confirmStart(track);
+  confirmStart(track, before);
 }
 
 export async function queueTrack(track) {
@@ -113,6 +121,7 @@ export async function checkSaved(track) {
  * Liked Songs has no playlist address, so we shuffle it ourselves (a random 100 of everything). */
 export async function shuffleCrate(crate, tracks = []) {
   const s = useStore.getState();
+  const before = playingNow();
   s.fire('tunnel');
   const pool = tracks.filter(isPlayable);
   if (s.demo) {
@@ -125,14 +134,14 @@ export async function shuffleCrate(crate, tracks = []) {
     await controls.shuffle(true).catch(() => {}); // fails if nothing is active yet; set again below
     await controls.play({ context: crate.uri, ...(first ? { offset: first.uri } : {}) });
     await controls.shuffle(true).catch(() => {});
-    if (first) confirmStart(first);
+    if (first) confirmStart(first, before);
     return;
   }
   if (!pool.length) throw new Error('Nothing in this crate to shuffle.');
   const order = shuffled(pool).slice(0, 100);
   await controls.play({ uris: order.map((t) => t.uri), offset: 0 });
   await controls.shuffle(true).catch(() => {});
-  confirmStart(order[0]);
+  confirmStart(order[0], before);
 }
 
 /** The shuffle switch (player bar and the S key). Turning it on warps through the tunnel. */
